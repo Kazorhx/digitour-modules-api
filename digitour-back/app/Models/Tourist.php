@@ -2,15 +2,24 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
+use App\Traits\ChileTimezone;
 
-class Tourist extends Model
+class Tourist extends Authenticatable
 {
+    use HasApiTokens, ChileTimezone;
     protected $connection = 'digitour_db';
 
     protected $table = 'tourists';
 
     protected $fillable = [
-        //
+        'nickname',
+        'phone',
+        'code',
+        'commune',
+        'birth_year',
+        'gender',
+        'points',
     ];
 }

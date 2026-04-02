@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('users', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->unsignedBigInteger('role_id');
+            $table->string('name')->nullable();
+            $table->string('email')->unique();
+            $table->string('phone')->nullable();
+            $table->string('password');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

@@ -13,9 +13,13 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('tourists', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->string('nickname')->unique();
+            $table->string('phone')->unique();
+            $table->string('code')->unique()->nullable();
+            $table->string('commune')->nullable();
+            $table->integer('birth_year')->nullable();
+            $table->string('gender')->nullable();
+            $table->integer('points')->default(0);
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });
