@@ -13,9 +13,21 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('web_contents', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->string('title')->nullable();
+            $table->string('header')->nullable();
+            $table->longText('text_1')->nullable();
+            $table->longText('text_2')->nullable();
+            $table->longText('text_3')->nullable();
+            $table->longText('services')->nullable();
+            $table->text('contact_details')->nullable();
+            $table->text('social_media')->nullable();
+            $table->longText('promotions')->nullable();
+            $table->string('slug')->nullable();
+            $table->unsignedBigInteger('organization_id')->nullable();
+            $table->unsignedBigInteger('business_id')->nullable();
+            $table->unsignedBigInteger('pack_id')->nullable();
+            $table->unsignedBigInteger('event_id')->nullable();
+            $table->unsignedBigInteger('template_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

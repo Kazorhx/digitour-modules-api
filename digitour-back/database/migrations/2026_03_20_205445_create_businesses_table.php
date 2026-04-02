@@ -13,9 +13,10 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('businesses', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->unsignedBigInteger('organization_id');
+            $table->unsignedBigInteger('responsible_user_id');
+            $table->unsignedBigInteger('category_id');
+            $table->unsignedBigInteger('status_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

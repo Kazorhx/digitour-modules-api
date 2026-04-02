@@ -3,14 +3,56 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\ChileTimezone;
 
 class WebContent extends Model
 {
+    use ChileTimezone;
+
     protected $connection = 'digitour_db';
 
     protected $table = 'web_contents';
 
     protected $fillable = [
-        //
+        'title',
+        'header',
+        'text_1',
+        'text_2',
+        'text_3',
+        'services',
+        'contact_details',
+        'social_media',
+        'promotions',
+        'slug',
+        'organization_id',
+        'business_id',
+        'pack_id',
+        'event_id',
+        'template_id',
     ];
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'organization_id');
+    }
+
+    public function business()
+    {
+        return $this->belongsTo(Business::class, 'business_id');
+    }
+
+    public function pack()
+    {
+        return $this->belongsTo(Pack::class, 'pack_id');
+    }
+
+    public function event()
+    {
+        return $this->belongsTo(Event::class, 'event_id');
+    }
+
+    public function template()
+    {
+        return $this->belongsTo(Template::class, 'template_id');
+    }
 }

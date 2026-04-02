@@ -10,12 +10,12 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RegionSeeder::class,
-            // ProvinceSeeder::class,
-            // CommuneSeeder::class,
+            ProvinceSeeder::class,
+            CommuneSeeder::class,
             RoleSeeder::class,
             UserSeeder::class,
             // BusinessCategorySeeder::class,
-            // StatusSeeder::class,
+            StatusSeeder::class,
             // OrganizationSeeder::class,
             // BusinessSeeder::class,
             // TemplateTypeSeeder::class,

@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('provinces', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->string('name');
+            $table->unsignedBigInteger('region_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

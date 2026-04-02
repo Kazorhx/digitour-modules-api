@@ -10,13 +10,13 @@ class TouristSeeder extends Seeder
     public function run(): void
     {
         Tourist::create([
-            'nickname' => 'Kyel',
+            'nickname' => 'Kazor',
             'phone' => '931920159',
-            'code' => 'K-Y-E-L',
+            'code' => 'K-Z-9-9',
             'commune' => 'Talca',
             'birth_year' => 1999,
             'gender' => 'M',
-            'points' => 0,
+            'points' => 999,
             'softdeleted' => false,
         ]);
     }

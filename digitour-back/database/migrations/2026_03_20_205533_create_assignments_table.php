@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::connection('digitour_db')->create('assignments', function (Blueprint $table) {
             $table->id();
-
-            // Entity fields
-
+            $table->integer('points');
+            $table->unsignedBigInteger('business_id');
+            $table->unsignedBigInteger('tourist_id');
+            $table->unsignedBigInteger('referrer_tourist_id')->nullable();
+            $table->unsignedBigInteger('assignment_type_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

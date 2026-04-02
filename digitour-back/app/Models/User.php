@@ -30,4 +30,14 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Role::class, 'role_id');
     }
+
+    public function organizations()
+    {
+        return $this->hasMany(Organization::class, 'responsible_user_id');
+    }
+
+    public function businesses()
+    {
+        return $this->hasMany(Business::class, 'responsible_user_id');
+    }
 }
