@@ -17,11 +17,17 @@ class Tourist extends Authenticatable
     protected $fillable = [
         'nickname',
         'phone',
+        'email',
+        'password',
         'code',
-        'commune',
         'birth_year',
+        'commune',
         'gender',
         'points',
+    ];
+
+    protected $hidden = [
+        'password',
     ];
 
     public function registrations()
