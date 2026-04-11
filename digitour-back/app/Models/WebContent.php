@@ -23,12 +23,19 @@ class WebContent extends Model
         'contact_details',
         'social_media',
         'promotions',
+        'display_config',
+        'organizers',
         'slug',
         'organization_id',
         'business_id',
         'pack_id',
         'event_id',
         'template_id',
+    ];
+
+    protected $casts = [
+    'display_config' => 'array',
+    'organizers' => 'array',
     ];
 
     public function organization()

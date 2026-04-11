@@ -22,6 +22,8 @@ return new class extends Migration
             $table->text('contact_details')->nullable();
             $table->text('social_media')->nullable();
             $table->longText('promotions')->nullable();
+            $table->longText('display_config')->nullable();
+            $table->longText('organizers')->nullable();
             $table->string('slug')->nullable();
             $table->unsignedBigInteger('organization_id')->nullable();
             $table->unsignedBigInteger('business_id')->nullable();
