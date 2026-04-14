@@ -26,6 +26,12 @@ class Tourist extends Authenticatable
         'points',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'points' => 'integer',
+    'softdeleted' => 'boolean',
+    ];
+    
     protected $hidden = [
         'password',
     ];

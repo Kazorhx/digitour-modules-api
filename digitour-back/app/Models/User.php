@@ -22,6 +22,12 @@ class User extends Authenticatable
         'password',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'role_id' => 'integer',
+    'softdeleted' => 'boolean',
+    ];
+
     protected $hidden = [
         'password',
     ];

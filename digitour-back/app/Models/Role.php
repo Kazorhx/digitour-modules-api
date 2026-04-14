@@ -17,6 +17,11 @@ class Role extends Model
         'name',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'softdeleted' => 'boolean',
+    ];
+
     public function users()
     {
         return $this->hasMany(User::class, 'role_id');
