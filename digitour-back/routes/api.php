@@ -35,46 +35,54 @@ Route::prefix(config('api.version'))->group(function () {
     Route::get('web-contents', [WebContentController::class, 'index']);
     Route::get('web-contents/{webContent}', [WebContentController::class, 'show']);
 
-    
-//MIDDLEWARE SANCTUM PARA RUTAS PRIVADAS
-Route::middleware('auth:sanctum')->group(function () {
+    // RUTAS PRIVADAS
+    Route::middleware('auth:sanctum')->group(function () {
 
-    // AUTH PRIVATE
-    Route::post('logout', [AuthController::class, 'logout']);
-    Route::get('me', [AuthController::class, 'me']);
-    Route::post('register-admin', [AuthController::class, 'registerAdmin']);
+        // AUTH PRIVATE
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::get('me', [AuthController::class, 'me']);
+        Route::post('register-admin', [AuthController::class, 'registerAdmin']);
 
-    // EVENT PRIVATE (TURISTA)
-    Route::post('registrations', [RegistrationController::class, 'store']);
+        // EVENT PRIVATE (TURISTA)
+        Route::post('registrations', [RegistrationController::class, 'store']);
 
-    // TOURIST PRIVATE
-    Route::get('tourist/profile', [TouristController::class, 'show']);
+        // TOURIST PRIVATE
+        Route::get('tourist/profile', [TouristController::class, 'show']);
 
-    // USERS PRIVATE
-    Route::apiResource('users', UserController::class);
+        // USERS PRIVATE
+        Route::get('users', [UserController::class, 'index']);
+        Route::post('users', [UserController::class, 'store']);
+        Route::get('users/{user}', [UserController::class, 'show']);
+        Route::put('users/{user}', [UserController::class, 'update']);
+        Route::delete('users/{user}', [UserController::class, 'destroy']);
 
-    // ORGANIZATIONS PRIVATE
-    Route::apiResource('organizations', OrganizationController::class);
+        // ORGANIZATIONS PRIVATE
+        Route::get('organizations', [OrganizationController::class, 'index']);
+        Route::post('organizations', [OrganizationController::class, 'store']);
+        Route::get('organizations/{organization}', [OrganizationController::class, 'show']);
+        Route::put('organizations/{organization}', [OrganizationController::class, 'update']);
+        Route::delete('organizations/{organization}', [OrganizationController::class, 'destroy']);
 
-    // BUSINESS PRIVATE
-    Route::post('businesses', [BusinessController::class, 'store']);
-    Route::put('businesses/{business}', [BusinessController::class, 'update']);
-    Route::delete('businesses/{business}', [BusinessController::class, 'destroy']);
+        // BUSINESS PRIVATE
+        Route::post('businesses', [BusinessController::class, 'store']);
+        Route::put('businesses/{business}', [BusinessController::class, 'update']);
+        Route::delete('businesses/{business}', [BusinessController::class, 'destroy']);
 
-    // EVENT PRIVATE
-    Route::post('events', [EventController::class, 'store']);
-    Route::put('events/{event}', [EventController::class, 'update']);
-    Route::delete('events/{event}', [EventController::class, 'destroy']);
+        // EVENT PRIVATE
+        Route::post('events', [EventController::class, 'store']);
+        Route::put('events/{event}', [EventController::class, 'update']);
+        Route::delete('events/{event}', [EventController::class, 'destroy']);
 
-    // PACK PRIVATE
-    Route::post('packs', [PackController::class, 'store']);
-    Route::put('packs/{pack}', [PackController::class, 'update']);
-    Route::delete('packs/{pack}', [PackController::class, 'destroy']);
+        // PACK PRIVATE
+        Route::post('packs', [PackController::class, 'store']);
+        Route::put('packs/{pack}', [PackController::class, 'update']);
+        Route::delete('packs/{pack}', [PackController::class, 'destroy']);
 
-    // WEB CONTENT PRIVATE
-    Route::post('web-contents', [WebContentController::class, 'store']);
-    Route::put('web-contents/{webContent}', [WebContentController::class, 'update']);
-    Route::delete('web-contents/{webContent}', [WebContentController::class, 'destroy']);
+        // WEB CONTENT PRIVATE
+        Route::post('web-contents', [WebContentController::class, 'store']);
+        Route::put('web-contents/{webContent}', [WebContentController::class, 'update']);
+        Route::delete('web-contents/{webContent}', [WebContentController::class, 'destroy']);
 
-});
+    });
+
 });

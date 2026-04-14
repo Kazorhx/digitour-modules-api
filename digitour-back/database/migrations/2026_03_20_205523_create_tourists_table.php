@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::connection('digitour_db')->create('tourists', function (Blueprint $table) {
             $table->id();
             $table->string('nickname')->unique();
-            $table->string('phone')->unique();
+            $table->string('phone')->unique()->nullable();
             $table->string('email')->unique()->nullable();
             $table->string('password');
             $table->string('code')->unique()->nullable();

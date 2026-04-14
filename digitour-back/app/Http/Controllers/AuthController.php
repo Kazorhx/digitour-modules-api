@@ -37,7 +37,7 @@ class AuthController extends BaseApiController
             'token' => $token,
             'token_type' => 'Bearer',
             'expires_in' => 3600,
-            'user_type' => 'admin',
+            'user_type' => $user->role->name,
             'user' => $user,
         ], 'Inicio de sesión exitoso.');
     }
@@ -144,7 +144,7 @@ class AuthController extends BaseApiController
             'token' => $token,
             'token_type' => 'Bearer',
             'expires_in' => 3600,
-            'user_type' => 'admin',                                                
+            'user_type' => 'business_admin',                                                
             'user' => $user,
         ], 'Administrador de negocio registrado exitosamente.', 201);
     }
