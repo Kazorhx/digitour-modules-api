@@ -14,6 +14,7 @@ use App\Http\Requests\SendBusinessAdminLinkRequest;
 use App\Http\Requests\CompleteBusinessAdminRegistrationRequest;
 use App\Services\PHPMailerService;
 use App\Services\RegistrationTokenService;
+use App\Services\PasswordResetTokenService;
 
 class AuthController extends BaseApiController
 {
@@ -126,7 +127,7 @@ class AuthController extends BaseApiController
     ) {
         $token = $tokens->generate($request->email);
 
-        $link = "https://digitour.cl/registro-admin-negocio?token={$token}";
+        $link = "http://localhost:4200/vilches/registro-admin-negocio?token={$token}";
 
         $body = "
             <h2>Registro de administrador de negocio</h2>
@@ -214,20 +215,15 @@ class AuthController extends BaseApiController
     {
         $validator = Validator::make($request->all(), [
             'nickname' => ['required', 'string', 'max:255', 'unique:digitour_db.tourists,nickname'],
+            'email' => ['required', 'email', 'max:255', 'unique:digitour_db.tourists,email'],
             'password' => ['required', 'string', 'min:6'],
-            'phone' => ['nullable', 'string', 'max:255', 'unique:digitour_db.tourists,phone'],
-            'email' => ['nullable', 'email', 'max:255', 'unique:digitour_db.tourists,email'],
         ]);
 
         if ($validator->fails()) {
             return $this->error($validator->errors()->first(), 422);
         }
 
-        if (! $request->phone && ! $request->email) {
-            return $this->error('Debe ingresar un correo o un teléfono.', 422);
-        }
-
-        // Generar código único de 4 caracteres (A-Z, 0-9)
+        //Generar codigo unico de turista
         do {
             $code = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 4));
         } while (Tourist::where('code', $code)->exists());
@@ -235,7 +231,7 @@ class AuthController extends BaseApiController
         $tourist = Tourist::create([
             'nickname' => $request->nickname,
             'password' => Hash::make($request->password),
-            'phone' => $request->phone,
+            'phone' => null,
             'email' => $request->email,
             'code' => $code,
             'points' => 0,
@@ -252,5 +248,175 @@ class AuthController extends BaseApiController
             'user_type' => 'tourist',
             'user' => $tourist,
         ], 'Turista registrado exitosamente.', 201);
+    }
+
+    public function sendUserResetPasswordLink(
+        Request $request,
+        PHPMailerService $mailer,
+        PasswordResetTokenService $tokens
+    ) {
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->error($validator->errors()->first(), 422);
+        }
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user) {
+            return $this->error('No existe un usuario con ese correo.', 404);
+        }
+
+        $token = $tokens->generateUserToken($request->email);
+
+        $link = "https://digitour.cl/vilches/reset-password-user?token={$token}";
+
+        $body = "
+            <h2>Actualización de contraseña</h2>
+            <p>Haz clic en el siguiente enlace para actualizar tu contraseña:</p>
+            <p><a href='{$link}'>Actualizar contraseña</a></p>
+            <p>Este enlace expira en 2 horas.</p>
+        ";
+
+        $sent = $mailer->send(
+            $request->email,
+            'Actualiza tu contraseña en Digitour',
+            $body
+        );
+
+        if (! $sent) {
+            return $this->error('No se pudo enviar el correo.', 500);
+        }
+
+        return $this->success(
+            null,
+            'Correo enviado correctamente.'
+        );
+    }
+
+    public function resetUserPassword(
+        Request $request,
+        PasswordResetTokenService $tokens
+    ) {
+        $validator = Validator::make($request->all(), [
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->error($validator->errors()->first(), 422);
+        }
+
+        $email = $tokens->getUserEmailByToken($request->token);
+
+        if (! $email) {
+            return $this->error('El enlace es inválido o ha expirado.', 422);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            $tokens->deleteUserToken($request->token);
+
+            return $this->error('No existe un usuario con ese correo.', 404);
+        }
+
+        $user->update([
+            'password' => Hash::make($request->password),
+        ]);
+
+        $tokens->deleteUserToken($request->token);
+
+        return $this->success(
+            null,
+            'Contraseña actualizada correctamente.'
+        );
+    }
+
+    public function sendTouristResetPasswordLink(
+        Request $request,
+        PHPMailerService $mailer,
+        PasswordResetTokenService $tokens
+    ) {
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->error($validator->errors()->first(), 422);
+        }
+
+        $tourist = Tourist::where('email', $request->email)->first();
+
+        if (! $tourist) {
+            return $this->error('No existe un turista con ese correo.', 404);
+        }
+
+        $token = $tokens->generateTouristToken($request->email);
+
+        $link = "https://digitour.cl/vilches/reset-password-tourist?token={$token}";
+
+        $body = "
+            <h2>Actualización de contraseña</h2>
+            <p>Haz clic en el siguiente enlace para actualizar tu contraseña:</p>
+            <p><a href='{$link}'>Actualizar contraseña</a></p>
+            <p>Este enlace expira en 2 horas.</p>
+        ";
+
+        $sent = $mailer->send(
+            $request->email,
+            'Actualiza tu contraseña en Digitour',
+            $body
+        );
+
+        if (! $sent) {
+            return $this->error('No se pudo enviar el correo.', 500);
+        }
+
+        return $this->success(
+            null,
+            'Correo enviado correctamente.'
+        );
+    }
+
+    public function resetTouristPassword(
+        Request $request,
+        PasswordResetTokenService $tokens
+    ) {
+        $validator = Validator::make($request->all(), [
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->error($validator->errors()->first(), 422);
+        }
+
+        $email = $tokens->getTouristEmailByToken($request->token);
+
+        if (! $email) {
+            return $this->error('El enlace es inválido o ha expirado.', 422);
+        }
+
+        $tourist = Tourist::where('email', $email)->first();
+
+        if (! $tourist) {
+            $tokens->deleteTouristToken($request->token);
+
+            return $this->error('No existe un turista con ese correo.', 404);
+        }
+
+        $tourist->update([
+            'password' => Hash::make($request->password),
+        ]);
+
+        $tokens->deleteTouristToken($request->token);
+
+        return $this->success(
+            null,
+            'Contraseña actualizada correctamente.'
+        );
     }
 }

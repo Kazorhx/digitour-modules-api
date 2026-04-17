@@ -19,6 +19,10 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('login-tourist', [AuthController::class, 'loginTourist']);
     Route::post('register-tourist', [AuthController::class, 'registerTourist']);
     Route::post('business-admin/register-complete', [AuthController::class, 'completeBusinessAdminRegistration']);
+    Route::post('users/forgot-password', [AuthController::class, 'sendUserResetPasswordLink']);
+    Route::post('users/reset-password', [AuthController::class, 'resetUserPassword']);
+    Route::post('tourists/forgot-password', [AuthController::class, 'sendTouristResetPasswordLink']);
+    Route::post('tourists/reset-password', [AuthController::class, 'resetTouristPassword']);
 
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
