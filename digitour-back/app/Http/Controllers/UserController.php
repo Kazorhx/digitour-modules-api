@@ -5,12 +5,25 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Support\ColumnMap;
 
 class UserController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'User list retrieved successfully.');
+        $columns = ['id', 'name', 'phone', 'email'];
+
+        $rows = User::query()
+            ->select($columns)
+            ->where('role_id', 2)
+            ->where('softdeleted', false)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        return $this->success([
+            'columns' => ColumnMap::translate('users', $columns),
+            'rows'    => $rows,
+        ], 'Listado de administradores de negocio');
     }
 
     public function store(StoreUserRequest $request)
