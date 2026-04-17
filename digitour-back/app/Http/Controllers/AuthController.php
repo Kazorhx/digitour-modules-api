@@ -5,9 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Tourist;
 use App\Models\User;
 use App\Models\Role;
+use App\Models\Business;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Http\Requests\SendBusinessAdminLinkRequest;
+use App\Http\Requests\CompleteBusinessAdminRegistrationRequest;
+use App\Services\PHPMailerService;
+use App\Services\RegistrationTokenService;
 
 class AuthController extends BaseApiController
 {
@@ -113,40 +119,95 @@ class AuthController extends BaseApiController
         ], 'Usuario autenticado.');
     }
 
-        public function registerAdmin(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email', 'max:255', 'unique:digitour_db.users,email'],
-            'password' => ['required', 'string', 'min:6'],
-        ]);
+    public function sendBusinessAdminRegistrationLink(
+        SendBusinessAdminLinkRequest $request,
+        PHPMailerService $mailer,
+        RegistrationTokenService $tokens
+    ) {
+        $token = $tokens->generate($request->email);
 
-        if ($validator->fails()) {
-            return $this->error($validator->errors()->first(), 422);
+        $link = "https://digitour.cl/registro-admin-negocio?token={$token}";
+
+        $body = "
+            <h2>Registro de administrador de negocio</h2>
+            <p>Has sido invitado a crear tu cuenta en Digitour.</p>
+            <p>Haz clic en el siguiente enlace para completar tu registro:</p>
+            <p><a href='{$link}'>Completar registro</a></p>
+            <p>Este enlace expira en 2 horas.</p>
+        ";
+
+        $sent = $mailer->send(
+            $request->email,
+            'Completa tu registro en Digitour',
+            $body
+        );
+
+        if (!$sent) {
+            return $this->error('No se pudo enviar el correo.', 500);
+        }
+
+        return $this->success(
+            null,
+            'Correo de registro enviado correctamente.'
+        );
+    }
+
+    public function completeBusinessAdminRegistration(
+        CompleteBusinessAdminRegistrationRequest $request,
+        RegistrationTokenService $tokens
+    ) {
+        $email = $tokens->getEmailByToken($request->token);
+
+        if (! $email) {
+            return $this->error('El enlace es inválido o ha expirado.', 422);
+        }
+
+        if (User::where('email', $email)->exists()) {
+            $tokens->delete($request->token);
+
+            return $this->error('El correo ya está registrado.', 422);
         }
 
         $businessAdminRole = Role::where('name', 'business_admin')->first();
 
         if (! $businessAdminRole) {
-            return $this->error('No se encontró el rol administrador de negocio', 500);
+            return $this->error('No se encontró el rol administrador de negocio.', 500);
         }
 
-        $user = User::create([
-            'role_id' => $businessAdminRole->id,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-        ]);
+        DB::beginTransaction();
 
-        $user->tokens()->delete();
+        try {
+            $user = User::create([
+                'role_id' => $businessAdminRole->id,
+                'name' => $request->name,
+                'email' => $email,
+                'password' => Hash::make($request->password),
+            ]);
 
-        $token = $user->createToken('admin-token')->plainTextToken;
+            $business = Business::create([
+                'organization_id' => 1,
+                'responsible_user_id' => $user->id,
+                'category_id' => null,
+                'status_id' => 1,
+            ]);
 
-        return $this->success([
-            'token' => $token,
-            'token_type' => 'Bearer',
-            'expires_in' => 3600,
-            'user_type' => 'business_admin',                                                
-            'user' => $user,
-        ], 'Administrador de negocio registrado exitosamente.', 201);
+            DB::commit();
+
+            $tokens->delete($request->token);
+
+            return $this->success(
+                [
+                    'user' => $user,
+                    'business' => $business,
+                ],
+                'Administrador de negocio registrado exitosamente.',
+                201
+            );
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return $this->error('No se pudo completar el registro del administrador de negocio.', 500);
+        }
     }
 
     public function registerTourist(Request $request)

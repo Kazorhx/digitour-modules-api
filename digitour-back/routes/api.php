@@ -18,6 +18,7 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('login-admin', [AuthController::class, 'loginAdmin']);
     Route::post('login-tourist', [AuthController::class, 'loginTourist']);
     Route::post('register-tourist', [AuthController::class, 'registerTourist']);
+    Route::post('business-admin/register-complete', [AuthController::class, 'completeBusinessAdminRegistration']);
 
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
@@ -41,7 +42,7 @@ Route::prefix(config('api.version'))->group(function () {
         // AUTH PRIVATE
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
-        Route::post('register-admin', [AuthController::class, 'registerAdmin']);
+        Route::post('business-admin/register-link', [AuthController::class, 'sendBusinessAdminRegistrationLink']);
 
         // EVENT PRIVATE (TURISTA)
         Route::post('registrations', [RegistrationController::class, 'store']);
