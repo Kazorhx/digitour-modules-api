@@ -45,7 +45,8 @@ Route::prefix(config('api.version'))->group(function () {
 
         // AUTH PRIVATE
         Route::post('logout', [AuthController::class, 'logout']);
-        Route::get('me', [AuthController::class, 'me']);
+        Route::get('me/user', [AuthController::class, 'meUser']);
+        Route::get('me/tourist', [AuthController::class, 'meTourist']);
         Route::post('business-admin/register-link', [AuthController::class, 'sendBusinessAdminRegistrationLink']);
 
         // EVENT PRIVATE (TURISTA)

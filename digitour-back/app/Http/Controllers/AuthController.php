@@ -104,7 +104,7 @@ class AuthController extends BaseApiController
         return $this->success(null, 'Sesión cerrada correctamente.');
     }
 
-    public function me(Request $request)
+    public function meUser(Request $request)
     {
         $user = $request->user();
 
@@ -112,12 +112,32 @@ class AuthController extends BaseApiController
             return $this->error('No autenticado.', 401);
         }
 
-        $userType = $user instanceof User ? 'admin' : 'tourist';
+        if (! $user instanceof User) {
+            return $this->error('El usuario autenticado no corresponde a un administrador.', 403);
+        }
 
         return $this->success([
-            'user_type' => $userType,
+            'user_type' => 'user',
+            'user' => $user->load('role'),
+        ], 'Administrador autenticado.');
+    }
+
+    public function meTourist(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return $this->error('No autenticado.', 401);
+        }
+
+        if (! $user instanceof Tourist) {
+            return $this->error('El usuario autenticado no corresponde a un turista.', 403);
+        }
+
+        return $this->success([
+            'user_type' => 'tourist',
             'user' => $user,
-        ], 'Usuario autenticado.');
+        ], 'Turista autenticado.');
     }
 
     public function sendBusinessAdminRegistrationLink(
