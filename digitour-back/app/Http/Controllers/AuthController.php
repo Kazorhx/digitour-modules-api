@@ -10,11 +10,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use App\Support\ImagePathHelper;
 use App\Http\Requests\SendBusinessAdminLinkRequest;
 use App\Http\Requests\CompleteBusinessAdminRegistrationRequest;
 use App\Services\PHPMailerService;
 use App\Services\RegistrationTokenService;
 use App\Services\PasswordResetTokenService;
+use App\Services\ImageStorageService;
 
 class AuthController extends BaseApiController
 {
@@ -199,18 +201,31 @@ class AuthController extends BaseApiController
 
         try {
             $user = User::create([
-                'role_id' => $businessAdminRole->id,
-                'name' => $request->name,
-                'email' => $email,
+                'role_id'  => $businessAdminRole->id,
+                'name'     => $request->name,
+                'email'    => $email,
                 'password' => Hash::make($request->password),
             ]);
 
             $business = Business::create([
-                'organization_id' => 1,
+                'organization_id'     => 1,
                 'responsible_user_id' => $user->id,
-                'category_id' => null,
-                'status_id' => 1,
+                'category_id'         => null,
+                'status_id'           => 1,
             ]);
+
+            $directories = [
+                ImagePathHelper::businessHeader($business->id),
+                ImagePathHelper::businessGallery($business->id),
+                ImagePathHelper::businessEvents($business->id),
+                ImagePathHelper::businessPacks($business->id),
+                ImagePathHelper::businessPromotions($business->id),
+                ImagePathHelper::businessServices($business->id),
+            ];
+
+            foreach ($directories as $directory) {
+                ImageStorageService::ensureDirectoryExists($directory);
+            }
 
             DB::commit();
 
@@ -218,7 +233,7 @@ class AuthController extends BaseApiController
 
             return $this->success(
                 [
-                    'user' => $user,
+                    'user'     => $user,
                     'business' => $business,
                 ],
                 'Administrador de negocio registrado exitosamente.',
