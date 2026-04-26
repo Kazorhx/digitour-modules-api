@@ -22,7 +22,13 @@ class StoreEventRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'title' => ['required', 'string', 'max:255'],
+            'header' => ['required', 'string', 'max:255'],
+            'text_1' => ['nullable', 'string'],
+            'text_2' => ['nullable', 'string'],
+            'text_3' => ['nullable', 'string'],
+            'slug' => ['nullable', 'string', 'max:255'],
+            'event_datetime' => ['required', 'date'],
         ];
     }
 }

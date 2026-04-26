@@ -19,6 +19,13 @@ class Event extends Model
         'business_id',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'business_id' => 'integer',
+    'softdeleted' => 'boolean',
+    'event_datetime' => 'datetime',
+    ];
+
     public function business()
     {
         return $this->belongsTo(Business::class, 'business_id');
@@ -32,5 +39,12 @@ class Event extends Model
     public function registrations()
     {
         return $this->hasMany(Registration::class, 'event_id');
+    }
+
+    public function getEventDatetimeAttribute($value)
+    {
+        return \Carbon\Carbon::parse($value)
+            ->timezone('America/Santiago')
+            ->format('d/m/Y H:i:s');
     }
 }

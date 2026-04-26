@@ -4,32 +4,217 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventRequest;
+use App\Models\Business;
 use App\Models\Event;
+use App\Models\WebContent;
+use App\Services\ImageStorageService;
+use App\Support\ImagePathHelper;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class EventController extends BaseApiController
 {
-    public function index()
+    public function index(Business $business)
     {
-        return $this->success([], 'Event list retrieved successfully.');
+        $events = Event::query()
+            ->select(['id', 'business_id', 'name', 'event_datetime'])
+            ->where('business_id', $business->id)
+            ->where('softdeleted', false)
+            ->orderBy('event_datetime', 'asc')
+            ->get();
+
+        $webContents = WebContent::query()
+            ->select(['event_id', 'title', 'header'])
+            ->whereIn('event_id', $events->pluck('id'))
+            ->get()
+            ->keyBy('event_id');
+
+        $rows = $events->map(function ($event) use ($business, $webContents) {
+            $webContent = $webContents->get($event->id);
+
+            return [
+                'id' => $event->id,
+                'title' => $webContent?->title ?? $event->name,
+                'header' => $webContent?->header,
+                'main_image_url' => ImageStorageService::getMainImageUrl(
+                    ImagePathHelper::eventBase($business->id, $event->id)
+                ),
+                'event_datetime' => $event->event_datetime,
+            ];
+        })->values();
+
+        return $this->success($rows, 'Listado de eventos.');
     }
 
-    public function store(StoreEventRequest $request)
+    public function store(StoreEventRequest $request, Business $business)
     {
-        return $this->success(null, 'Event created successfully.', 201);
+        $request->validate([
+            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $event = Event::create([
+                'business_id' => $business->id,
+                'name' => $request->title,
+                'event_datetime' => $request->event_datetime,
+                'softdeleted' => false,
+            ]);
+
+            WebContent::create([
+                'business_id' => $business->id,
+                'event_id' => $event->id,
+                'title' => $request->title,
+                'header' => $request->header,
+                'text_1' => $request->text_1,
+                'text_2' => $request->text_2,
+                'text_3' => $request->text_3,
+                'slug' => Str::slug($request->input('slug') ?: $request->title),
+            ]);
+
+            $basePath = ImagePathHelper::eventBase($business->id, $event->id);
+
+            ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
+
+            DB::commit();
+
+            return $this->success([
+                'id' => $event->id,
+                'title' => $request->title,
+                'header' => $request->header,
+                'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
+                'event_datetime' => $event->event_datetime,
+            ], 'Evento creado exitosamente.', 201);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return $this->error('No se ha podido crear el evento.', 500);
+        }
     }
 
-    public function show(Event $event)
+    public function show(Business $business, Event $event)
     {
-        return $this->success($event, 'Event retrieved successfully.');
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        if ((bool) $event->softdeleted === true) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        $webContent = WebContent::query()
+            ->where('event_id', $event->id)
+            ->first();
+
+        return $this->success([
+            'id' => $event->id,
+            'business_id' => (int) $event->business_id,
+            'title' => $webContent?->title ?? $event->name,
+            'header' => $webContent?->header,
+            'text_1' => $webContent?->text_1,
+            'text_2' => $webContent?->text_2,
+            'text_3' => $webContent?->text_3,
+            'slug' => $webContent?->slug,
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::eventBase($business->id, $event->id)
+            ),
+            'event_datetime' => $event->event_datetime,
+            'softdeleted' => (bool) $event->softdeleted,
+        ], 'Evento cargado exitosamente.');
     }
 
-    public function update(UpdateEventRequest $request, Event $event)
+    public function update(UpdateEventRequest $request, Business $business, Event $event)
     {
-        return $this->success($event, 'Event updated successfully.');
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $event->update([
+                'name' => $request->title,
+                'event_datetime' => $request->event_datetime,
+            ]);
+
+            $webContent = WebContent::query()
+                ->firstOrNew(['event_id' => $event->id]);
+
+            $webContent->business_id = $business->id;
+            $webContent->event_id = $event->id;
+            $webContent->title = $request->title;
+            $webContent->header = $request->header;
+            $webContent->text_1 = $request->text_1;
+            $webContent->text_2 = $request->text_2;
+            $webContent->text_3 = $request->text_3;
+            $webContent->slug = Str::slug($request->input('slug') ?: $request->title);
+            $webContent->save();
+
+            DB::commit();
+
+            return $this->success([
+                'id' => $event->id,
+                'title' => $webContent->title,
+                'header' => $webContent->header,
+                'main_image_url' => ImageStorageService::getMainImageUrl(
+                    ImagePathHelper::eventBase($business->id, $event->id)
+                ),
+                'event_datetime' => $event->event_datetime,
+            ], 'Evento actualizado exitosamente.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return $this->error('No se ha podido actualizar el evento.', 500);
+        }
     }
 
-    public function destroy(Event $event)
+    public function updateMainImage(Request $request, Business $business, Event $event)
     {
-        return $this->success(null, 'Event deleted successfully.');
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        $request->validate([
+            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        try {
+            $basePath = ImagePathHelper::eventBase($business->id, $event->id);
+
+            ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
+
+            return $this->success([
+                'id' => $event->id,
+                'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
+            ], 'Imágen del evento actualizada correctamente.');
+        } catch (\Throwable $e) {
+            return $this->error('No se ha podido actualizar la imagen del evento.', 500);
+        }
+    }
+
+    public function destroy(Business $business, Event $event)
+    {
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        $event->softdeleted = true;
+        $event->save();
+
+        return $this->success(null, 'Evento eliminado correctamente.');
+    }
+
+    public function restore(Business $business, Event $event)
+    {
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        $event->softdeleted = false;
+        $event->save();
+
+        return $this->success(null, 'Evento restaurado correctamente.');
     }
 }

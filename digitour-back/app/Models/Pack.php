@@ -18,6 +18,12 @@ class Pack extends Model
         'business_id',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'business_id' => 'integer',
+    'softdeleted' => 'boolean',
+    ];
+
     public function business()
     {
         return $this->belongsTo(Business::class, 'business_id');

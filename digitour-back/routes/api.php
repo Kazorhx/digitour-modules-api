@@ -29,12 +29,12 @@ Route::prefix(config('api.version'))->group(function () {
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
 
     // EVENT PUBLIC
-    Route::get('events', [EventController::class, 'index']);
-    Route::get('events/{event}', [EventController::class, 'show']);
+    Route::get('businesses/{business}/events', [EventController::class, 'index']);
+    Route::get('businesses/{business}/events/{event}', [EventController::class, 'show']);
 
     // PACK PUBLIC
-    Route::get('packs', [PackController::class, 'index']);
-    Route::get('packs/{pack}', [PackController::class, 'show']);
+    Route::get('businesses/{business}/packs', [PackController::class, 'index']);
+    Route::get('businesses/{business}/packs/{pack}', [PackController::class, 'show']);
 
     // WEB CONTENT PUBLIC
     Route::get('web-contents', [WebContentController::class, 'index']);
@@ -75,14 +75,18 @@ Route::prefix(config('api.version'))->group(function () {
         Route::delete('businesses/{business}', [BusinessController::class, 'destroy']);
 
         // EVENT PRIVATE
-        Route::post('events', [EventController::class, 'store']);
-        Route::put('events/{event}', [EventController::class, 'update']);
-        Route::delete('events/{event}', [EventController::class, 'destroy']);
+        Route::post('businesses/{business}/events', [EventController::class, 'store']);
+        Route::put('businesses/{business}/events/{event}', [EventController::class, 'update']);
+        Route::post('businesses/{business}/events/{event}/main-image', [EventController::class, 'updateMainImage']);
+        Route::delete('businesses/{business}/events/{event}', [EventController::class, 'destroy']);
+        Route::post('businesses/{business}/events/{event}/restore', [EventController::class, 'restore']);
 
         // PACK PRIVATE
-        Route::post('packs', [PackController::class, 'store']);
-        Route::put('packs/{pack}', [PackController::class, 'update']);
-        Route::delete('packs/{pack}', [PackController::class, 'destroy']);
+        Route::post('businesses/{business}/packs', [PackController::class, 'store']);
+        Route::put('businesses/{business}/packs/{pack}', [PackController::class, 'update']);
+        Route::post('businesses/{business}/packs/{pack}/main-image', [PackController::class, 'updateMainImage']);
+        Route::delete('businesses/{business}/packs/{pack}', [PackController::class, 'destroy']);
+        Route::post('businesses/{business}/packs/{pack}/restore', [PackController::class, 'restore']);
 
         // WEB CONTENT PRIVATE
         Route::post('web-contents', [WebContentController::class, 'store']);
