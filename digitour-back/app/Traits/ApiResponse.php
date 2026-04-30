@@ -11,7 +11,7 @@ trait ApiResponse
             'message' => $message,
             'code' => $code,
             'data' => $data,
-        ], $code);
+        ], $code, [], JSON_UNESCAPED_SLASHES);
     }
 
     public function error(string $message, int $code = 400)
@@ -20,7 +20,7 @@ trait ApiResponse
             'success' => false,
             'message' => $message,
             'code' => $code,
-        ], $code);
+        ], $code, [], JSON_UNESCAPED_SLASHES);
     }
 
     public function paginated($paginator, string $message = 'OK')
@@ -36,6 +36,6 @@ trait ApiResponse
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
             ],
-        ]);
+        ], 200, [], JSON_UNESCAPED_SLASHES);
     }
 }

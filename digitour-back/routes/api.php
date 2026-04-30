@@ -11,6 +11,8 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\WebContentController;
 use App\Http\Controllers\TouristController;
 use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\PromotionController;
+use App\Http\Controllers\ServiceController;
 
 Route::prefix(config('api.version'))->group(function () {
 
@@ -35,6 +37,14 @@ Route::prefix(config('api.version'))->group(function () {
     // PACK PUBLIC
     Route::get('businesses/{business}/packs', [PackController::class, 'index']);
     Route::get('businesses/{business}/packs/{pack}', [PackController::class, 'show']);
+
+    // PROMOTION PUBLIC
+    Route::get('businesses/{business}/promotions', [PromotionController::class, 'index']);
+    Route::get('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'show']);
+
+    // SERVICE PUBLIC
+    Route::get('businesses/{business}/services', [ServiceController::class, 'index']);
+    Route::get('businesses/{business}/services/{serviceId}', [ServiceController::class, 'show']);
 
     // WEB CONTENT PUBLIC
     Route::get('web-contents', [WebContentController::class, 'index']);
@@ -88,11 +98,24 @@ Route::prefix(config('api.version'))->group(function () {
         Route::delete('businesses/{business}/packs/{pack}', [PackController::class, 'destroy']);
         Route::post('businesses/{business}/packs/{pack}/restore', [PackController::class, 'restore']);
 
+        // PROMOTION PRIVATE
+        Route::post('businesses/{business}/promotions', [PromotionController::class, 'store']);
+        Route::put('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'update']);
+        Route::post('businesses/{business}/promotions/{promotionId}/main-image', [PromotionController::class, 'updateMainImage']);
+        Route::delete('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'destroy']);
+        Route::post('businesses/{business}/promotions/{promotionId}/restore', [PromotionController::class, 'restore']);
+
+        // SERVICE PRIVATE
+        Route::post('businesses/{business}/services', [ServiceController::class, 'store']);
+        Route::put('businesses/{business}/services/{serviceId}', [ServiceController::class, 'update']);
+        Route::post('businesses/{business}/services/{serviceId}/main-image', [ServiceController::class, 'updateMainImage']);
+        Route::delete('businesses/{business}/services/{serviceId}', [ServiceController::class, 'destroy']);
+        Route::post('businesses/{business}/services/{serviceId}/restore', [ServiceController::class, 'restore']);
+        
         // WEB CONTENT PRIVATE
         Route::post('web-contents', [WebContentController::class, 'store']);
         Route::put('web-contents/{webContent}', [WebContentController::class, 'update']);
         Route::delete('web-contents/{webContent}', [WebContentController::class, 'destroy']);
 
     });
-
 });

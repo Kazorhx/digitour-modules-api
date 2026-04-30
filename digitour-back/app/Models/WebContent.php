@@ -36,6 +36,8 @@ class WebContent extends Model
     protected $casts = [
     'display_config' => 'array',
     'organizers' => 'array',
+    'services' => 'array',
+    'promotions' => 'array',
     ];
 
     public function organization()
