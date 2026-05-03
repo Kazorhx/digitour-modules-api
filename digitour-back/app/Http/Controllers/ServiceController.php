@@ -14,12 +14,26 @@ class ServiceController extends BaseApiController
     {
         return WebContent::firstOrCreate([
             'business_id' => $business->id,
-            'event_id' => null,
-            'pack_id' => null,
             'slug' => "business-{$business->id}-services",
         ], [
+            'event_id' => null,
+            'pack_id' => null,
             'services' => [],
         ]);
+    }
+
+    private function formatService(Business $business, array $service): array
+    {
+        $serviceId = (int) $service['id'];
+
+        return array_filter([
+            'id' => $serviceId,
+            'title' => $service['title'] ?? null,
+            'description' => $service['description'] ?? null,
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::serviceBase($business->id, $serviceId)
+            ),
+        ], fn ($value) => ! is_null($value) && $value !== '');
     }
 
     public function index(Business $business)
@@ -44,8 +58,7 @@ class ServiceController extends BaseApiController
     {
         $request->validate([
             'title' => 'required|string|max:255',
-            'header' => 'nullable|string|max:255',
-            'text_1' => 'nullable|string',
+            'description' => 'required|string',
             'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
@@ -56,7 +69,6 @@ class ServiceController extends BaseApiController
 
         foreach ($services as $service) {
             $currentId = (int) ($service['id'] ?? 0);
-
             if ($currentId > $lastId) {
                 $lastId = $currentId;
             }
@@ -67,8 +79,7 @@ class ServiceController extends BaseApiController
         $newService = [
             'id' => $serviceId,
             'title' => $request->title,
-            'header' => $request->input('header'),
-            'text_1' => $request->input('text_1'),
+            'description' => $request->description,
             'softdeleted' => false,
         ];
 
@@ -81,13 +92,11 @@ class ServiceController extends BaseApiController
 
         ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
 
-        return $this->success([
-            'id' => $serviceId,
-            'title' => $newService['title'],
-            'header' => $newService['header'],
-            'text_1' => $newService['text_1'],
-            'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
-        ], 'Servicio creado exitosamente.', 201);
+        return $this->success(
+            $this->formatService($business, $newService),
+            'Servicio creado exitosamente.',
+            201
+        );
     }
 
     public function show(Business $business, int $serviceId)
@@ -117,8 +126,7 @@ class ServiceController extends BaseApiController
     {
         $request->validate([
             'title' => 'sometimes|required|string|max:255',
-            'header' => 'sometimes|nullable|string|max:255',
-            'text_1' => 'sometimes|nullable|string',
+            'description' => 'sometimes|required|string',
         ]);
 
         $webContent = $this->getWebContent($business);
@@ -137,12 +145,8 @@ class ServiceController extends BaseApiController
                 $services[$key]['title'] = $request->title;
             }
 
-            if ($request->has('header')) {
-                $services[$key]['header'] = $request->input('header');
-            }
-
-            if ($request->has('text_1')) {
-                $services[$key]['text_1'] = $request->input('text_1');
+            if ($request->has('description')) {
+                $services[$key]['description'] = $request->description;
             }
 
             $webContent->services = $services;
@@ -175,7 +179,7 @@ class ServiceController extends BaseApiController
                 return $this->error('No se encontró el servicio.', 404);
             }
 
-            $basePath = ImagePathHelper::serviceBase($business->id, (int) $serviceId);
+            $basePath = ImagePathHelper::serviceBase($business->id, $serviceId);
 
             ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
 
@@ -228,22 +232,5 @@ class ServiceController extends BaseApiController
         }
 
         return $this->error('No se encontró el servicio.', 404);
-    }
-
-    private function formatService(Business $business, array $service): array
-    {
-        $serviceId = (int) $service['id'];
-
-        $data = [
-            'id' => $serviceId,
-            'title' => $service['title'] ?? null,
-            'header' => $service['header'] ?? null,
-            'text_1' => $service['text_1'] ?? null,
-            'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::serviceBase($business->id, $serviceId)
-            ),
-        ];
-
-        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
     }
 }

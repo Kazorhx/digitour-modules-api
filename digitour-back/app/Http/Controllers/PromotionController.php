@@ -24,6 +24,45 @@ class PromotionController extends BaseApiController
         ]);
     }
 
+    private function formatDiscountPercentage(int|float|null $percentage): string
+    {
+        if (is_null($percentage)) {
+            return '0';
+        }
+
+        return rtrim(rtrim(number_format((float) $percentage, 2, '.', ''), '0'), '.');
+    }
+
+    private function buildHighlightText(array $promotion): string
+    {
+        $requiredPoints = (int) ($promotion['required_points'] ?? 0);
+        $discountPercentage = $this->formatDiscountPercentage($promotion['discount_percentage'] ?? 0);
+
+        return "Por tan solo {$requiredPoints} puntos, obtén un {$discountPercentage}% de descuento en esta promoción.";
+    }
+
+    private function formatPromotion(Business $business, array $promotion): array
+    {
+        $promotionId = (int) $promotion['id'];
+
+        $data = [
+            'id' => $promotionId,
+            'title' => $promotion['title'] ?? null,
+            'description' => $promotion['description']
+                ?? $promotion['header']
+                ?? $promotion['text_1']
+                ?? null,
+            'highlight_text' => $this->buildHighlightText($promotion),
+            'discount_percentage' => $promotion['discount_percentage'] ?? null,
+            'required_points' => $promotion['required_points'] ?? null,
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::promotionBase($business->id, $promotionId)
+            ),
+        ];
+
+        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
+    }
+
     public function index(Business $business)
     {
         $webContent = $this->getWebContent($business);
@@ -46,9 +85,7 @@ class PromotionController extends BaseApiController
     {
         $request->validate([
             'title' => 'required|string|max:255',
-            'header' => 'nullable|string|max:255',
-            'text_1' => 'nullable|string',
-            'text_2' => 'nullable|string',
+            'description' => 'required|string',
             'service_price' => 'required|numeric|min:0',
             'discount_percentage' => 'required|numeric|min:0|max:100',
             'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
@@ -82,9 +119,7 @@ class PromotionController extends BaseApiController
             $newPromotion = [
                 'id' => $promotionId,
                 'title' => $request->title,
-                'header' => $request->input('header'),
-                'text_1' => $request->input('text_1'),
-                'text_2' => $request->input('text_2'),
+                'description' => $request->description,
                 'service_price' => (int) $request->service_price,
                 'discount_percentage' => (float) $request->discount_percentage,
                 'discount_amount' => $discountAmount,
@@ -103,10 +138,11 @@ class PromotionController extends BaseApiController
 
             DB::commit();
 
-            return $this->success([
-                ...$newPromotion,
-                'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
-            ], 'Promoción creada exitosamente.', 201);
+            return $this->success(
+                $this->formatPromotion($business, $newPromotion),
+                'Promoción creada exitosamente.',
+                201
+            );
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -141,9 +177,7 @@ class PromotionController extends BaseApiController
     {
         $request->validate([
             'title' => 'sometimes|required|string|max:255',
-            'header' => 'sometimes|nullable|string|max:255',
-            'text_1' => 'sometimes|nullable|string',
-            'text_2' => 'sometimes|nullable|string',
+            'description' => 'sometimes|required|string',
             'service_price' => 'sometimes|required|numeric|min:0',
             'discount_percentage' => 'sometimes|required|numeric|min:0|max:100',
         ]);
@@ -164,16 +198,14 @@ class PromotionController extends BaseApiController
                 $promotions[$key]['title'] = $request->title;
             }
 
-            if ($request->has('header')) {
-                $promotions[$key]['header'] = $request->input('header');
-            }
+            if ($request->has('description')) {
+                $promotions[$key]['description'] = $request->description;
 
-            if ($request->has('text_1')) {
-                $promotions[$key]['text_1'] = $request->input('text_1');
-            }
-
-            if ($request->has('text_2')) {
-                $promotions[$key]['text_2'] = $request->input('text_2');
+                unset(
+                    $promotions[$key]['header'],
+                    $promotions[$key]['text_1'],
+                    $promotions[$key]['text_2']
+                );
             }
 
             if ($request->has('service_price')) {
@@ -200,20 +232,10 @@ class PromotionController extends BaseApiController
             $webContent->promotions = $promotions;
             $webContent->save();
 
-            return $this->success([
-                'id' => (int) $promotionId,
-                'title' => $promotions[$key]['title'] ?? null,
-                'header' => $promotions[$key]['header'] ?? null,
-                'text_1' => $promotions[$key]['text_1'] ?? null,
-                'text_2' => $promotions[$key]['text_2'] ?? null,
-                'service_price' => $promotions[$key]['service_price'] ?? null,
-                'discount_percentage' => $promotions[$key]['discount_percentage'] ?? null,
-                'discount_amount' => $promotions[$key]['discount_amount'] ?? null,
-                'required_points' => $promotions[$key]['required_points'] ?? null,
-                'main_image_url' => ImageStorageService::getMainImageUrl(
-                    ImagePathHelper::promotionBase($business->id, (int) $promotionId)
-                ),
-            ], 'Promoción actualizada exitosamente.');
+            return $this->success(
+                $this->formatPromotion($business, $promotions[$key]),
+                'Promoción actualizada exitosamente.'
+            );
         }
 
         return $this->error('No se encontró la promoción.', 404);
@@ -290,27 +312,5 @@ class PromotionController extends BaseApiController
         }
 
         return $this->error('No se encontró la promoción.', 404);
-    }
-
-    private function formatPromotion(Business $business, array $promotion): array
-    {
-        $promotionId = (int) $promotion['id'];
-
-        $data = [
-            'id' => $promotionId,
-            'title' => $promotion['title'] ?? null,
-            'header' => $promotion['header'] ?? null,
-            'text_1' => $promotion['text_1'] ?? null,
-            'text_2' => $promotion['text_2'] ?? null,
-            'service_price' => $promotion['service_price'] ?? null,
-            'discount_percentage' => $promotion['discount_percentage'] ?? null,
-            'discount_amount' => $promotion['discount_amount'] ?? null,
-            'required_points' => $promotion['required_points'] ?? null,
-            'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::promotionBase($business->id, $promotionId)
-            ),
-        ];
-
-        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
     }
 }

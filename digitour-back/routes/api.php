@@ -26,6 +26,9 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('tourists/forgot-password', [AuthController::class, 'sendTouristResetPasswordLink']);
     Route::post('tourists/reset-password', [AuthController::class, 'resetTouristPassword']);
 
+    // ORGANIZATIONS PUBLIC
+    Route::get('organizations/{organization}/display', [OrganizationController::class, 'display']);
+
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
@@ -78,6 +81,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('organizations/{organization}', [OrganizationController::class, 'show']);
         Route::put('organizations/{organization}', [OrganizationController::class, 'update']);
         Route::delete('organizations/{organization}', [OrganizationController::class, 'destroy']);
+        Route::patch('organizations/{organization}/display', [OrganizationController::class, 'updateDisplay']);
 
         // BUSINESS PRIVATE
         Route::post('businesses', [BusinessController::class, 'store']);
