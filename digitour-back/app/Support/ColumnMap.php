@@ -209,6 +209,10 @@ class ColumnMap
                 'province_name' => 'Provincia',
                 'region_name' => 'Región',
                 'commune_name' => 'Comuna',
+                'source_name' => 'Origen',
+                'movement_type' => 'Tipo de movimiento',
+                'created_at' => 'Fecha',
+                'points' => 'Puntos',
             ],
         ];
     }

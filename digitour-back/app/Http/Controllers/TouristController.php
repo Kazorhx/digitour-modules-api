@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTouristRequest;
 use App\Http\Requests\UpdateTouristRequest;
 use App\Models\Tourist;
+use Illuminate\Http\Request;
+use App\Services\TouristPointMovementService;
 
 class TouristController extends BaseApiController
 {
@@ -31,5 +33,19 @@ class TouristController extends BaseApiController
     public function destroy(Tourist $tourist)
     {
         return $this->success(null, 'Tourist deleted successfully.');
+    }
+
+    public function pointMovements(Request $request, TouristPointMovementService $service)
+    {
+        $tourist = $request->user();
+
+        if (!$tourist instanceof Tourist) {
+            return $this->error('No autorizado.', 401);
+        }
+
+        return $this->success(
+            $service->getMovements($tourist),
+            'Movimientos de puntos cargados exitosamente.'
+        );
     }
 }
