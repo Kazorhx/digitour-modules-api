@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateTouristRequest extends FormRequest
 {
@@ -22,7 +23,27 @@ class UpdateTouristRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'nickname' => ['sometimes', 'string', 'max:50'],
+
+            'phone' => [
+                'sometimes',
+                'string',
+                'max:20',
+                Rule::unique('tourists', 'phone')->ignore($this->user()),
+            ],
+
+            'email' => [
+                'sometimes',
+                'email',
+                'max:100',
+                Rule::unique('tourists', 'email')->ignore($this->user()),
+            ],
+
+            'commune' => ['sometimes', 'string', 'max:100'],
+
+            'birth_year' => ['sometimes', 'integer'],
+
+            'gender' => ['sometimes', 'string'],
         ];
     }
 }

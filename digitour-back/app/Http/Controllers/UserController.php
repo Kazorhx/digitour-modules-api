@@ -38,7 +38,11 @@ class UserController extends BaseApiController
 
     public function update(UpdateUserRequest $request, User $user)
     {
-        return $this->success($user, 'User updated successfully.');
+        $data = $request->validated();
+
+        $user->update($data);
+
+        return $this->success($user, 'Usuario actualizado correctamente.');
     }
 
     public function destroy(User $user)

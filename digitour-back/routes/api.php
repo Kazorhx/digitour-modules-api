@@ -67,13 +67,14 @@ Route::prefix(config('api.version'))->group(function () {
 
         // TOURIST PRIVATE
         Route::get('tourist/profile', [TouristController::class, 'show']);
+        Route::patch('tourist/profile', [TouristController::class, 'update']);
         Route::get('tourist/profile/point-movements', [TouristController::class, 'pointMovements']);
 
         // USERS PRIVATE
         Route::get('users', [UserController::class, 'index']);
         Route::post('users', [UserController::class, 'store']);
         Route::get('users/{user}', [UserController::class, 'show']);
-        Route::put('users/{user}', [UserController::class, 'update']);
+        Route::patch('users/{user}', [UserController::class, 'update']);
         Route::delete('users/{user}', [UserController::class, 'destroy']);
 
         // ORGANIZATIONS PRIVATE

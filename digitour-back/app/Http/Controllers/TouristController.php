@@ -7,6 +7,8 @@ use App\Http\Requests\UpdateTouristRequest;
 use App\Models\Tourist;
 use Illuminate\Http\Request;
 use App\Services\TouristPointMovementService;
+use Illuminate\Support\Facades\DB;
+use App\Models\Assignment;
 
 class TouristController extends BaseApiController
 {
@@ -25,9 +27,48 @@ class TouristController extends BaseApiController
         return $this->success($tourist, 'Tourist retrieved successfully.');
     }
 
-    public function update(UpdateTouristRequest $request, Tourist $tourist)
+    public function update(UpdateTouristRequest $request)
     {
-        return $this->success($tourist, 'Tourist updated successfully.');
+        $tourist = $request->user();
+
+        if (!$tourist instanceof Tourist) {
+            return $this->error('No autorizado.', 401);
+        }
+
+        $tourist = DB::transaction(function () use ($request, $tourist) {
+            $tourist->update($request->validated());
+
+            $tourist->refresh();
+
+            if ($this->touristProfileIsComplete($tourist)) {
+                $assignmentTypeId = 3;
+
+                $alreadyAssigned = Assignment::where('tourist_id', $tourist->id)
+                    ->where('assignment_type_id', $assignmentTypeId)
+                    ->exists();
+
+                if (!$alreadyAssigned) {
+                    $points = (int) config('points.profile_completed');
+
+                    $tourist->increment('points', $points);
+
+                    Assignment::create([
+                        'business_id' => null,
+                        'tourist_id' => $tourist->id,
+                        'referrer_tourist_id' => null,
+                        'assignment_type_id' => $assignmentTypeId,
+                        'points' => $points,
+                    ]);
+                }
+            }
+
+            return $tourist->refresh();
+        });
+
+        return $this->success(
+            $tourist,
+            'Perfil actualizado exitosamente.'
+        );
     }
 
     public function destroy(Tourist $tourist)
@@ -47,5 +88,17 @@ class TouristController extends BaseApiController
             $service->getMovements($tourist),
             'Movimientos de puntos cargados exitosamente.'
         );
+    }
+
+    //Determina si el perfil del turista está completamente llenado
+    //Se utiliza para validar si corresponde asignar puntos por completar perfil
+    private function touristProfileIsComplete(Tourist $tourist): bool
+    {
+        return filled($tourist->nickname)
+            && filled($tourist->phone)
+            && filled($tourist->email)
+            && filled($tourist->commune)
+            && filled($tourist->birth_year)
+            && filled($tourist->gender);
     }
 }
