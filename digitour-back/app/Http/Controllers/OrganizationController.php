@@ -111,4 +111,49 @@ class OrganizationController extends BaseApiController
             'display_config' => $webContent->display_config ?? [],
         ], 'Información visual de la organización actualizada exitosamente.');
     }
+
+    public function getPresentation(Organization $organization)
+    {
+        $webContent = WebContent::where('organization_id', $organization->id)
+            ->where('slug', "organization-{$organization->id}-presentation")
+            ->first();
+
+        return $this->success([
+            'title' => $webContent?->title,
+            'description' => $webContent?->text_1,
+        ], 'Presentación de la organización cargada exitosamente.');
+    }
+
+    public function updatePresentation(Request $request, Organization $organization)
+    {
+        $request->validate([
+            'title' => 'sometimes|string|max:255',
+            'description' => 'sometimes|string',
+        ]);
+
+        $webContent = WebContent::where('organization_id', $organization->id)
+            ->where('slug', "organization-{$organization->id}-presentation")
+            ->first();
+
+        if (! $webContent) {
+            return $this->error('No existe una presentación configurada para esta organización.', 404);
+        }
+
+        $data = [];
+
+        if ($request->has('title')) {
+            $data['title'] = $request->title;
+        }
+
+        if ($request->has('description')) {
+            $data['text_1'] = $request->description;
+        }
+
+        $webContent->update($data);
+
+        return $this->success([
+            'title' => $webContent->title,
+            'description' => $webContent->text_1,
+        ], 'Presentación de la organización actualizada exitosamente.');
+    }
 }

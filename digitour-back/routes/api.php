@@ -28,7 +28,7 @@ Route::prefix(config('api.version'))->group(function () {
 
     // ORGANIZATIONS PUBLIC
     Route::get('organizations/{organization}/display', [OrganizationController::class, 'display']);
-
+    Route::get('organizations/{organization}/presentation', [OrganizationController::class, 'getPresentation']);
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
@@ -85,6 +85,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::put('organizations/{organization}', [OrganizationController::class, 'update']);
         Route::delete('organizations/{organization}', [OrganizationController::class, 'destroy']);
         Route::patch('organizations/{organization}/display', [OrganizationController::class, 'updateDisplay']);
+        Route::patch('organizations/{organization}/presentation', [OrganizationController::class, 'updatePresentation']);
 
         // BUSINESS PRIVATE
         Route::post('businesses', [BusinessController::class, 'store']);
