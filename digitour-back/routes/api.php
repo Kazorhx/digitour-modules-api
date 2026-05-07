@@ -66,6 +66,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('registrations', [RegistrationController::class, 'store']);
 
         // TOURIST PRIVATE
+        Route::get('/tourists', [TouristController::class, 'index']);
         Route::get('tourist/profile', [TouristController::class, 'show']);
         Route::patch('tourist/profile', [TouristController::class, 'update']);
         Route::get('tourist/profile/point-movements', [TouristController::class, 'pointMovements']);

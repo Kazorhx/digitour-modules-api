@@ -14,7 +14,14 @@ class TouristController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'Tourist list retrieved successfully.');
+        $tourists = Tourist::query()
+            ->where('softdeleted', false)
+            ->orderByDesc('created_at')
+            ->get();
+
+        return $this->success(
+            $tourists,
+            'Listado de turistas');
     }
 
     public function store(StoreTouristRequest $request)
