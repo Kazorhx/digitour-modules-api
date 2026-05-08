@@ -38,16 +38,18 @@ class AuthController extends BaseApiController
             return $this->error('Credenciales inválidas.', 401);
         }
 
-        $user->tokens()->delete();
+        $user->tokens()
+            ->where('created_at', '<=', now()->subDay())
+            ->delete();
 
         $token = $user->createToken('admin-token')->plainTextToken;
 
         return $this->success([
             'token' => $token,
             'token_type' => 'Bearer',
-            'expires_in' => 3600,
+            'expires_in' => 36000,
             'user_type' => $user->role->name,
-            'user' => $user,
+            'user' => $user->load('role'),
         ], 'Inicio de sesión exitoso.');
     }
 
@@ -80,14 +82,16 @@ class AuthController extends BaseApiController
             return $this->error('Credenciales inválidas.', 401);
         }
 
-        $tourist->tokens()->delete();
+        $tourist->tokens()
+            ->where('created_at', '<=', now()->subDay())
+            ->delete();
 
         $token = $tourist->createToken('tourist-token')->plainTextToken;
 
         return $this->success([
             'token' => $token,
             'token_type' => 'Bearer',
-            'expires_in' => 3600,
+            'expires_in' => 36000,
             'user_type' => 'tourist',
             'user' => $tourist,
         ], 'Inicio de sesión exitoso.');
@@ -149,7 +153,9 @@ class AuthController extends BaseApiController
     ) {
         $token = $tokens->generate($request->email);
 
-        $link = "http://localhost:4200/vilches/registro-admin-negocio?token={$token}";
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+
+        $link = "{$frontendUrl}/registro-admin-negocio?token=" . urlencode($token);
 
         $body = "
             <h2>Registro de administrador de negocio</h2>
@@ -165,7 +171,7 @@ class AuthController extends BaseApiController
             $body
         );
 
-        if (!$sent) {
+        if (! $sent) {
             return $this->error('No se pudo enviar el correo.', 500);
         }
 
@@ -258,7 +264,6 @@ class AuthController extends BaseApiController
             return $this->error($validator->errors()->first(), 422);
         }
 
-        //Generar codigo unico de turista
         do {
             $code = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 4));
         } while (Tourist::where('code', $code)->exists());
@@ -272,14 +277,12 @@ class AuthController extends BaseApiController
             'points' => 0,
         ]);
 
-        $tourist->tokens()->delete();
-
         $token = $tourist->createToken('tourist-token')->plainTextToken;
 
         return $this->success([
             'token' => $token,
             'token_type' => 'Bearer',
-            'expires_in' => 3600,
+            'expires_in' => 36000,
             'user_type' => 'tourist',
             'user' => $tourist,
         ], 'Turista registrado exitosamente.', 201);
@@ -306,7 +309,9 @@ class AuthController extends BaseApiController
 
         $token = $tokens->generateUserToken($request->email);
 
-        $link = "https://digitour.cl/vilches/reset-password-user?token={$token}";
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+
+        $link = "{$frontendUrl}/reset-password-user?token=" . urlencode($token);
 
         $body = "
             <h2>Actualización de contraseña</h2>
@@ -337,7 +342,7 @@ class AuthController extends BaseApiController
     ) {
         $validator = Validator::make($request->all(), [
             'token' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:6'],
         ]);
 
         if ($validator->fails()) {
@@ -391,7 +396,9 @@ class AuthController extends BaseApiController
 
         $token = $tokens->generateTouristToken($request->email);
 
-        $link = "https://digitour.cl/vilches/reset-password-tourist?token={$token}";
+        $frontendUrl = rtrim(config('app.frontend_url'), '/');
+
+        $link = "{$frontendUrl}/reset-password-tourist?token=" . urlencode($token);
 
         $body = "
             <h2>Actualización de contraseña</h2>
@@ -422,7 +429,7 @@ class AuthController extends BaseApiController
     ) {
         $validator = Validator::make($request->all(), [
             'token' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:6'],
         ]);
 
         if ($validator->fails()) {
