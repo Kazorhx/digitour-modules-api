@@ -311,7 +311,7 @@ class AuthController extends BaseApiController
 
         $frontendUrl = rtrim(config('app.frontend_url'), '/');
 
-        $link = "{$frontendUrl}/reset-password-user?token=" . urlencode($token);
+        $link = "{$frontendUrl}/cambio-contrasena-admin?token=" . urlencode($token);
 
         $body = "
             <h2>Actualización de contraseña</h2>
@@ -398,7 +398,7 @@ class AuthController extends BaseApiController
 
         $frontendUrl = rtrim(config('app.frontend_url'), '/');
 
-        $link = "{$frontendUrl}/reset-password-tourist?token=" . urlencode($token);
+        $link = "{$frontendUrl}/cambio-contrasena-turista?token=" . urlencode($token);
 
         $body = "
             <h2>Actualización de contraseña</h2>
