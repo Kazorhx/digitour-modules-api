@@ -6,6 +6,8 @@ use App\Models\Tourist;
 use App\Models\User;
 use App\Models\Role;
 use App\Models\Business;
+use App\Models\WebContent;
+use App\Models\Commune;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -128,22 +130,16 @@ class AuthController extends BaseApiController
         ], 'Administrador autenticado.');
     }
 
-    public function meTourist(Request $request)
+    public function meTourist(Tourist $tourist)
     {
-        $user = $request->user();
+        $tourist->commune = Commune::find($tourist->commune_id)?->name;
 
-        if (! $user) {
-            return $this->error('No autenticado.', 401);
-        }
-
-        if (! $user instanceof Tourist) {
-            return $this->error('El usuario autenticado no corresponde a un turista.', 403);
-        }
+        unset($tourist->commune_id);
 
         return $this->success([
             'user_type' => 'tourist',
-            'user' => $user,
-        ], 'Turista autenticado.');
+            'user' => $tourist,
+        ], 'Turista obtenido exitosamente.');
     }
 
     public function sendBusinessAdminRegistrationLink(
@@ -220,6 +216,18 @@ class AuthController extends BaseApiController
                 'status_id'           => 1,
             ]);
 
+            WebContent::create([
+                'business_id'     => $business->id,
+                'title'           => $request->name,
+                'header'          => null,
+                'text_1'          => null,
+                'text_2'          => null,
+                'text_3'          => null,
+                'contact_details' => null,
+                'social_media'    => null,
+                'slug'            => 'business-' . $business->id . '-public-profile',
+            ]);
+
             $directories = [
                 ImagePathHelper::businessHeader($business->id),
                 ImagePathHelper::businessGallery($business->id),
@@ -264,8 +272,14 @@ class AuthController extends BaseApiController
             return $this->error($validator->errors()->first(), 422);
         }
 
+        $characters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
         do {
-            $code = strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 4));
+            $code = '';
+
+            for ($i = 0; $i < 4; $i++) {
+                $code .= $characters[random_int(0, strlen($characters) - 1)];
+            }
         } while (Tourist::where('code', $code)->exists());
 
         $tourist = Tourist::create([
