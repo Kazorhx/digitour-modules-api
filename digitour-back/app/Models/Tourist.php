@@ -21,7 +21,7 @@ class Tourist extends Authenticatable
         'password',
         'code',
         'birth_year',
-        'commune',
+        'commune_id',
         'gender',
         'points',
     ];
@@ -59,5 +59,10 @@ class Tourist extends Authenticatable
     public function itemRedemptionHistories()
     {
         return $this->hasMany(ItemRedemptionHistory::class, 'tourist_id');
+    }
+
+    public function commune()
+    {
+        return $this->belongsTo(Commune::class, 'commune_id');
     }
 }

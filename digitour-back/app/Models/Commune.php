@@ -27,4 +27,9 @@ class Commune extends Model
     {
         return $this->hasMany(Organization::class, 'commune_id');
     }
+
+    public function tourists()
+    {
+        return $this->hasMany(Tourist::class, 'commune_id');
+    }
 }
