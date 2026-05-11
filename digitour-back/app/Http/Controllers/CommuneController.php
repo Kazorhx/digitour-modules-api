@@ -10,7 +10,9 @@ class CommuneController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'Commune list retrieved successfully.');
+        $communes = Commune::query()->select('id', 'name')->orderBy('name')->get();
+
+        return $this->success($communes, 'Comunas listadas correctamente');
     }
 
     public function store(StoreCommuneRequest $request)

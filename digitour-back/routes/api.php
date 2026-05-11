@@ -13,6 +13,7 @@ use App\Http\Controllers\TouristController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\CommuneController;
 
 Route::prefix(config('api.version'))->group(function () {
 
@@ -26,9 +27,13 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('tourists/forgot-password', [AuthController::class, 'sendTouristResetPasswordLink']);
     Route::post('tourists/reset-password', [AuthController::class, 'resetTouristPassword']);
 
+    // COMMUNE PUBLIC
+    Route::get('/communes', [CommuneController::class, 'index']);
+
     // ORGANIZATIONS PUBLIC
     Route::get('organizations/{organization}/display', [OrganizationController::class, 'display']);
     Route::get('organizations/{organization}/presentation', [OrganizationController::class, 'getPresentation']);
+
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
