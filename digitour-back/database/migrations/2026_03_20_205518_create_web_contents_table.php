@@ -29,7 +29,7 @@ return new class extends Migration
             $table->unsignedBigInteger('business_id')->nullable();
             $table->unsignedBigInteger('pack_id')->nullable();
             $table->unsignedBigInteger('event_id')->nullable();
-            $table->unsignedBigInteger('template_id');
+            $table->unsignedBigInteger('template_id')->nullable();
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();
         });

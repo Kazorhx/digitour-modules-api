@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('email')->unique()->nullable();
             $table->string('password');
             $table->string('code')->unique()->nullable();
-            $table->string('commune')->nullable();
+            $table->unsignedBigInteger('commune_id')->nullable();
             $table->integer('birth_year')->nullable();
             $table->string('gender')->nullable();
             $table->integer('points')->default(0);
