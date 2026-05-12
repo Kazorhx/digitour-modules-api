@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::connection('digitour_db')->create('assignments', function (Blueprint $table) {
             $table->id();
             $table->integer('points');
+            $table->unsignedInteger('source_amount')->nullable();
             $table->unsignedBigInteger('business_id')->nullable();
             $table->unsignedBigInteger('tourist_id');
             $table->unsignedBigInteger('referrer_tourist_id')->nullable();

@@ -15,10 +15,22 @@ class Assignment extends Model
 
     protected $fillable = [
         'points',
+        'source_amount',
         'business_id',
         'tourist_id',
         'referrer_tourist_id',
         'assignment_type_id',
+    ];
+
+        protected $casts = [
+        'id' => 'integer',
+        'points' => 'integer',
+        'source_amount' => 'integer',
+        'business_id' => 'integer',
+        'tourist_id' => 'integer',
+        'referrer_tourist_id' => 'integer',
+        'assignment_type_id' => 'integer',
+        'softdeleted' => 'boolean',
     ];
 
     public function business()

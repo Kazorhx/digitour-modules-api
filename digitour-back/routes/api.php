@@ -14,6 +14,7 @@ use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\CommuneController;
+use App\Http\Controllers\AssignmentController;
 
 Route::prefix(config('api.version'))->group(function () {
 
@@ -77,6 +78,8 @@ Route::prefix(config('api.version'))->group(function () {
         Route::patch('tourists/{tourist}/profile', [TouristController::class, 'update']);
         Route::get('tourists/{tourist}/point-movements', [TouristController::class, 'pointMovements']);
 
+        // ASSIGNMENT PRIVATE
+        Route::post('users/{user}/tourists/{tourist}/assignments/consumption', [AssignmentController::class, 'assignConsumptionPoints']);
 
         // USERS PRIVATE
         Route::get('users', [UserController::class, 'index']);
