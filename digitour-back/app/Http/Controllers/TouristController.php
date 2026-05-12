@@ -34,14 +34,8 @@ class TouristController extends BaseApiController
         return $this->success($tourist, 'Tourist retrieved successfully.');
     }
 
-    public function update(UpdateTouristRequest $request)
+    public function update(UpdateTouristRequest $request, Tourist $tourist)
     {
-        $tourist = $request->user();
-
-        if (!$tourist instanceof Tourist) {
-            return $this->error('No autorizado.', 401);
-        }
-
         $tourist = DB::transaction(function () use ($request, $tourist) {
             $tourist->update($request->validated());
 
@@ -54,7 +48,7 @@ class TouristController extends BaseApiController
                     ->where('assignment_type_id', $assignmentTypeId)
                     ->exists();
 
-                if (!$alreadyAssigned) {
+                if (! $alreadyAssigned) {
                     $points = (int) config('points.profile_completed');
 
                     $tourist->increment('points', $points);

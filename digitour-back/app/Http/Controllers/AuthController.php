@@ -112,27 +112,22 @@ class AuthController extends BaseApiController
         return $this->success(null, 'Sesión cerrada correctamente.');
     }
 
-    public function meUser(Request $request)
+    public function meUser(User $user)
     {
-        $user = $request->user();
-
         if (! $user) {
-            return $this->error('No autenticado.', 401);
-        }
-
-        if (! $user instanceof User) {
-            return $this->error('El usuario autenticado no corresponde a un administrador.', 403);
+            return $this->error('Administrador no encontrado.', 404);
         }
 
         return $this->success([
             'user_type' => 'user',
             'user' => $user->load('role'),
-        ], 'Administrador autenticado.');
+        ], 'Administrador obtenido exitosamente.');
     }
 
     public function meTourist(Tourist $tourist)
     {
-        $tourist->commune = Commune::find($tourist->commune_id)?->name;
+        $tourist->commune = Commune::select('id', 'name')
+            ->find($tourist->commune_id);
 
         unset($tourist->commune_id);
 

@@ -29,17 +29,23 @@ class UpdateTouristRequest extends FormRequest
                 'sometimes',
                 'string',
                 'max:20',
-                Rule::unique('tourists', 'phone')->ignore($this->user()),
+                Rule::unique('tourists', 'phone')
+                    ->ignore($this->route('tourist')->id),
             ],
 
             'email' => [
                 'sometimes',
                 'email',
                 'max:100',
-                Rule::unique('tourists', 'email')->ignore($this->user()),
+                Rule::unique('tourists', 'email')
+                    ->ignore($this->route('tourist')->id),
             ],
 
-            'commune' => ['sometimes', 'string', 'max:100'],
+            'commune_id' => [
+                'sometimes',
+                'integer',
+                'exists:digitour_db.communes,id',
+            ],
 
             'birth_year' => ['sometimes', 'integer'],
 

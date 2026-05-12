@@ -64,7 +64,7 @@ Route::prefix(config('api.version'))->group(function () {
 
         // AUTH PRIVATE
         Route::post('logout', [AuthController::class, 'logout']);
-        Route::get('me/user', [AuthController::class, 'meUser']);
+        Route::get('me/user/{user}', [AuthController::class, 'meUser']);
         Route::get('me/tourist/{tourist}', [AuthController::class, 'meTourist']);
         Route::post('business-admin/register-link', [AuthController::class, 'sendBusinessAdminRegistrationLink']);
 
@@ -74,7 +74,7 @@ Route::prefix(config('api.version'))->group(function () {
         // TOURIST PRIVATE
         Route::get('/tourists', [TouristController::class, 'index']);
         Route::get('tourist/profile', [TouristController::class, 'show']);
-        Route::patch('tourist/profile', [TouristController::class, 'update']);
+        Route::patch('tourists/{tourist}/profile', [TouristController::class, 'update']);
         Route::get('tourist/profile/point-movements', [TouristController::class, 'pointMovements']);
 
         // USERS PRIVATE
