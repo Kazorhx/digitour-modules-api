@@ -77,14 +77,8 @@ class TouristController extends BaseApiController
         return $this->success(null, 'Tourist deleted successfully.');
     }
 
-    public function pointMovements(Request $request, TouristPointMovementService $service)
+    public function pointMovements(Tourist $tourist, TouristPointMovementService $service) 
     {
-        $tourist = $request->user();
-
-        if (!$tourist instanceof Tourist) {
-            return $this->error('No autorizado.', 401);
-        }
-
         return $this->success(
             $service->getMovements($tourist),
             'Movimientos de puntos cargados exitosamente.'
