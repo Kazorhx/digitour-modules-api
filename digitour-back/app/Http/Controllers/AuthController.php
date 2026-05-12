@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Validator;
 use App\Support\ImagePathHelper;
 use App\Http\Requests\SendBusinessAdminLinkRequest;
 use App\Http\Requests\CompleteBusinessAdminRegistrationRequest;
+use App\Http\Requests\RegisterTouristRequest;
 use App\Services\PHPMailerService;
 use App\Services\RegistrationTokenService;
 use App\Services\PasswordResetTokenService;
@@ -28,6 +29,10 @@ class AuthController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'El correo electrónico es obligatorio.',
+            'email.email' => 'El correo electrónico debe tener un formato válido.',
+            'password.required' => 'La contraseña es obligatoria.',
         ]);
 
         if ($validator->fails()) {
@@ -61,6 +66,9 @@ class AuthController extends BaseApiController
             'phone' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'password' => ['required', 'string'],
+        ], [
+            'email.email' => 'El correo electrónico debe tener un formato válido.',
+            'password.required' => 'La contraseña es obligatoria.',
         ]);
 
         if ($validator->fails()) {
@@ -255,18 +263,8 @@ class AuthController extends BaseApiController
         }
     }
 
-    public function registerTourist(Request $request)
+    public function registerTourist(RegisterTouristRequest $request)
     {
-        $validator = Validator::make($request->all(), [
-            'nickname' => ['required', 'string', 'max:255', 'unique:digitour_db.tourists,nickname'],
-            'email' => ['required', 'email', 'max:255', 'unique:digitour_db.tourists,email'],
-            'password' => ['required', 'string', 'min:6'],
-        ]);
-
-        if ($validator->fails()) {
-            return $this->error($validator->errors()->first(), 422);
-        }
-
         $characters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
         do {
@@ -304,6 +302,9 @@ class AuthController extends BaseApiController
     ) {
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.required' => 'El correo electrónico es obligatorio.',
+            'email.email' => 'El correo electrónico debe tener un formato válido.',
         ]);
 
         if ($validator->fails()) {
@@ -352,6 +353,10 @@ class AuthController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'token' => ['required', 'string'],
             'password' => ['required', 'string', 'min:6'],
+        ], [
+            'token.required' => 'El token de recuperación es obligatorio.',
+            'password.required' => 'La nueva contraseña es obligatoria.',
+            'password.min' => 'La nueva contraseña debe tener al menos 6 caracteres.',
         ]);
 
         if ($validator->fails()) {
@@ -391,6 +396,9 @@ class AuthController extends BaseApiController
     ) {
         $validator = Validator::make($request->all(), [
             'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.required' => 'El correo electrónico es obligatorio.',
+            'email.email' => 'El correo electrónico debe tener un formato válido.',
         ]);
 
         if ($validator->fails()) {
@@ -439,6 +447,10 @@ class AuthController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'token' => ['required', 'string'],
             'password' => ['required', 'string', 'min:6'],
+        ], [
+            'token.required' => 'El token de recuperación es obligatorio.',
+            'password.required' => 'La nueva contraseña es obligatoria.',
+            'password.min' => 'La nueva contraseña debe tener al menos 6 caracteres.',
         ]);
 
         if ($validator->fails()) {
