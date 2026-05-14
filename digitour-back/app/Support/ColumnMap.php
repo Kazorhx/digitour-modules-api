@@ -43,6 +43,7 @@ class ColumnMap
                 'name' => 'Nombre',
                 'email' => 'Correo',
                 'phone' => 'Teléfono',
+                'business_status' => 'Estado',
                 'created_at' => 'Fecha creación',
                 'updated_at' => 'Fecha actualización',
             ],

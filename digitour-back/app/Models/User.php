@@ -46,4 +46,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Business::class, 'responsible_user_id');
     }
+
+    public function business()
+    {
+        return $this->hasOne(Business::class, 'responsible_user_id');
+    }
 }

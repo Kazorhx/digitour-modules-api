@@ -11,19 +11,30 @@ class UserController extends BaseApiController
 {
     public function index()
     {
-        $columns = ['id', 'name', 'phone', 'email'];
+        $columns = ['id', 'name', 'phone', 'email', 'business_status'];
 
         $rows = User::query()
-            ->select($columns)
+            ->with([
+                'business.status:id,name',
+            ])
             ->where('role_id', 2)
             ->where('softdeleted', false)
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($user) {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'phone' => $user->phone,
+                    'email' => $user->email,
+                    'business_status' => $user->business?->status?->name ?? 'Sin estado',
+                ];
+            });
 
         return $this->success([
             'columns' => ColumnMap::translate('users', $columns),
             'rows'    => $rows,
-        ], 'Listado de administradores de negocio');
+        ], 'Listado de administradores de negocio cargado exitosamente.');
     }
 
     public function store(StoreUserRequest $request)
