@@ -87,6 +87,8 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('users/{user}', [UserController::class, 'show']);
         Route::patch('users/{user}', [UserController::class, 'update']);
         Route::delete('users/{user}', [UserController::class, 'destroy']);
+        Route::get('business-admins/{user}', [UserController::class, 'showBusinessAdmin']);
+        Route::patch('business-admins/{user}', [UserController::class, 'updateBusinessAdmin']);
 
         // ORGANIZATIONS PRIVATE
         Route::get('organizations', [OrganizationController::class, 'index']);
