@@ -10,7 +10,16 @@ class BusinessCategoryController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'BusinessCategory list retrieved successfully.');
+        $categories = BusinessCategory::query()
+            ->select('id', 'name')
+            ->where('softdeleted', false)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        return $this->success(
+            $categories,
+            'Categorías de negocio cargadas exitosamente.'
+        );
     }
 
     public function store(StoreBusinessCategoryRequest $request)

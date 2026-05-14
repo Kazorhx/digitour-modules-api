@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\BusinessCategoryController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\PackController;
 use App\Http\Controllers\EventController;
@@ -27,6 +28,9 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('users/reset-password', [AuthController::class, 'resetUserPassword']);
     Route::post('tourists/forgot-password', [AuthController::class, 'sendTouristResetPasswordLink']);
     Route::post('tourists/reset-password', [AuthController::class, 'resetTouristPassword']);
+
+    // BUSINESS CATEGORIES PUBLIC
+    Route::get('business-categories', [BusinessCategoryController::class, 'index']);
 
     // COMMUNE PUBLIC
     Route::get('/communes', [CommuneController::class, 'index']);
