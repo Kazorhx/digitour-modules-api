@@ -72,22 +72,18 @@ class UserController extends BaseApiController
 
         $user->load([
             'business.status:id,name',
-            'business.category:id,name',
         ]);
 
         return $this->success([
-            'id' => $user->id,
-            'role_id' => $user->role_id,
+            'id' => (int) $user->id,
+            'role_id' => (int) $user->role_id,
             'name' => $user->name,
             'phone' => $user->phone,
             'email' => $user->email,
 
             'business' => $user->business ? [
-                'id' => $user->business->id,
-                'organization_id' => $user->business->organization_id,
-                'category_id' => $user->business->category_id,
-                'category_name' => $user->business->category?->name,
-                'status_id' => $user->business->status_id,
+                'id' => (int) $user->business->id,
+                'status_id' => (int) $user->business->status_id,
                 'status_name' => $user->business->status?->name ?? 'Sin estado',
             ] : null,
         ], 'Administrador de negocio cargado exitosamente.');

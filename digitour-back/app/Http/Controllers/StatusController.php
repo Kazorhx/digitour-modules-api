@@ -10,7 +10,16 @@ class StatusController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'Status list retrieved successfully.');
+        $statuses = Status::query()
+            ->select('id', 'name')
+            ->where('softdeleted', false)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        return $this->success(
+            $statuses,
+            'Estados cargados exitosamente.'
+        );
     }
 
     public function store(StoreStatusRequest $request)

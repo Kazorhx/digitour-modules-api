@@ -16,6 +16,7 @@ use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\AssignmentController;
+use App\Http\Controllers\StatusController;
 
 Route::prefix(config('api.version'))->group(function () {
 
@@ -31,6 +32,9 @@ Route::prefix(config('api.version'))->group(function () {
 
     // BUSINESS CATEGORIES PUBLIC
     Route::get('business-categories', [BusinessCategoryController::class, 'index']);
+
+    // STATUS PUBLIC
+    Route::get('statuses', [StatusController::class, 'index']); 
 
     // COMMUNE PUBLIC
     Route::get('/communes', [CommuneController::class, 'index']);
