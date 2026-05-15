@@ -7,6 +7,10 @@ use App\Http\Requests\UpdateBusinessRequest;
 use App\Services\ImageStorageService;
 use App\Support\ImagePathHelper;
 use App\Models\Business;
+use App\Models\WebContent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
 
 class BusinessController extends BaseApiController
 {
@@ -129,5 +133,89 @@ class BusinessController extends BaseApiController
             $profiles,
             'Perfiles públicos de negocios cargados exitosamente.'
         );
+    }
+
+    public function updatePublicProfile(Request $request, Business $business)
+    {
+        $request->validate([
+            'category_id' => 'sometimes|nullable|integer|exists:business_categories,id',
+
+            'title' => 'sometimes|required|string|max:255',
+            'header' => 'sometimes|nullable|string|max:255',
+            'text_1' => 'sometimes|nullable|string',
+            'text_2' => 'sometimes|nullable|string',
+            'text_3' => 'sometimes|nullable|string',
+            'contact_details' => 'sometimes|nullable|string',
+            'social_media' => 'sometimes|nullable|string',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            if ($request->has('category_id')) {
+                $business->category_id = $request->category_id;
+                $business->save();
+            }
+
+            $profile = WebContent::firstOrCreate(
+                [
+                    'business_id' => $business->id,
+                    'slug' => 'business-' . $business->id . '-public-profile',
+                ],
+                [
+                    'title' => $business->responsibleUser?->name ?? 'Negocio',
+                    'header' => null,
+                    'text_1' => null,
+                    'text_2' => null,
+                    'text_3' => null,
+                    'contact_details' => null,
+                    'social_media' => null,
+                ]
+            );
+
+            $fields = [
+                'title',
+                'header',
+                'text_1',
+                'text_2',
+                'text_3',
+                'contact_details',
+                'social_media',
+            ];
+
+            foreach ($fields as $field) {
+                if ($request->has($field)) {
+                    $profile->{$field} = $request->{$field};
+                }
+            }
+
+            $profile->save();
+
+            DB::commit();
+
+            $business->load([
+                'category:id,name',
+            ]);
+
+            return $this->success([
+                'id' => (int) $business->id,
+                'category_id' => $business->category_id ? (int) $business->category_id : null,
+                'category_name' => $business->category?->name,
+                'profile' => [
+                    'title' => $profile->title,
+                    'header' => $profile->header,
+                    'text_1' => $profile->text_1,
+                    'text_2' => $profile->text_2,
+                    'text_3' => $profile->text_3,
+                    'contact_details' => $profile->contact_details,
+                    'social_media' => $profile->social_media,
+                    'slug' => $profile->slug,
+                ],
+            ], 'Perfil público del negocio actualizado exitosamente.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return $this->error('No se pudo actualizar el perfil público del negocio.', 500);
+        }
     }
 }

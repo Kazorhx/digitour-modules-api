@@ -113,6 +113,9 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('businesses', [BusinessController::class, 'store']);
         Route::put('businesses/{business}', [BusinessController::class, 'update']);
         Route::delete('businesses/{business}', [BusinessController::class, 'destroy']);
+        Route::patch('businesses/{business}/public-profile', [BusinessController::class, 'updatePublicProfile']);
+        Route::patch('businesses/{business}/public-profile/images', [BusinessController::class, 'updatePublicProfileImages']);
+        Route::delete('businesses/{business}/public-profile/images', [BusinessController::class, 'deletePublicProfileImage']);
 
         // EVENT PRIVATE
         Route::post('businesses/{business}/events', [EventController::class, 'store']);
