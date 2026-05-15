@@ -11,7 +11,6 @@ use App\Models\WebContent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-
 class BusinessController extends BaseApiController
 {
     public function index()
@@ -217,5 +216,89 @@ class BusinessController extends BaseApiController
 
             return $this->error('No se pudo actualizar el perfil público del negocio.', 500);
         }
+    }
+
+    public function updatePublicProfileImages(Request $request, Business $business)
+    {
+        $request->validate([
+            'header_image' => 'sometimes|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'gallery_images' => 'sometimes|array',
+            'gallery_images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        if (! $request->hasFile('header_image') && ! $request->hasFile('gallery_images')) {
+            return $this->error('Debe enviar al menos una imagen para actualizar.', 422);
+        }
+
+        $headerBasePath = ImagePathHelper::businessHeader($business->id);
+        $galleryBasePath = ImagePathHelper::businessGallery($business->id);
+
+        if ($request->hasFile('header_image')) {
+            ImageStorageService::saveMainImage(
+                $headerBasePath,
+                $request->file('header_image')
+            );
+        }
+
+        if ($request->hasFile('gallery_images')) {
+            ImageStorageService::saveGalleryImages(
+                $galleryBasePath,
+                $request->file('gallery_images')
+            );
+        }
+
+        $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
+            ->map(fn ($path) => asset("storage/{$path}"))
+            ->values();
+
+        return $this->success([
+            'id' => (int) $business->id,
+            'header_image_url' => ImageStorageService::getMainImageUrl($headerBasePath),
+            'gallery_images' => $galleryImages,
+        ], 'Imágenes del perfil público actualizadas exitosamente.');
+    }
+
+    public function deletePublicProfileImage(Request $request, Business $business)
+    {
+        $request->validate([
+            'type' => 'required|string|in:header,gallery',
+            'filename' => 'required_if:type,gallery|string',
+        ]);
+
+        $headerBasePath = ImagePathHelper::businessHeader($business->id);
+        $galleryBasePath = ImagePathHelper::businessGallery($business->id);
+
+        if ($request->type === 'header') {
+            ImageStorageService::deleteExistingMainImage($headerBasePath);
+
+            $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
+                ->map(fn ($path) => asset("storage/{$path}"))
+                ->values();
+
+            return $this->success([
+                'id' => (int) $business->id,
+                'header_image_url' => null,
+                'gallery_images' => $galleryImages,
+            ], 'Imagen principal del perfil público eliminada exitosamente.');
+        }
+
+        $filename = basename($request->filename);
+        $path = "{$galleryBasePath}/{$filename}";
+
+        $deleted = ImageStorageService::deleteFile($path);
+
+        if (! $deleted) {
+            return $this->error('No se encontró la imagen de galería indicada.', 404);
+        }
+
+        $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
+            ->map(fn ($path) => asset("storage/{$path}"))
+            ->values();
+
+        return $this->success([
+            'id' => (int) $business->id,
+            'header_image_url' => ImageStorageService::getMainImageUrl($headerBasePath),
+            'gallery_images' => $galleryImages,
+        ], 'Imagen de galería eliminada exitosamente.');
     }
 }
