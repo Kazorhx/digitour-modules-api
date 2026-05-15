@@ -77,6 +77,7 @@ class UserController extends BaseApiController
         return $this->success([
             'id' => (int) $user->id,
             'role_id' => (int) $user->role_id,
+            'business_id' => $user->business ? (int) $user->business->id : null,
             'name' => $user->name,
             'phone' => $user->phone,
             'email' => $user->email,

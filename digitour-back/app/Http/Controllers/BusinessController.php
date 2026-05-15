@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBusinessRequest;
 use App\Http\Requests\UpdateBusinessRequest;
 use App\Services\ImageStorageService;
+use App\Support\ImagePathHelper;
 use App\Models\Business;
 
 class BusinessController extends BaseApiController
@@ -47,8 +48,23 @@ class BusinessController extends BaseApiController
 
         $profile = $business->webContents->first();
 
+        $headerImageUrl = ImageStorageService::getMainImageUrl(
+            ImagePathHelper::businessHeader($business->id)
+        );
+
+        $galleryImages = collect(
+            ImageStorageService::listFiles(ImagePathHelper::businessGallery($business->id))
+        )
+            ->filter(function ($path) {
+                return preg_match('/\.(jpg|jpeg|png|webp)$/i', $path);
+            })
+            ->map(function ($path) {
+                return asset('storage/' . $path);
+            })
+            ->values();
+
         return $this->success([
-            'id' => $business->id,
+            'id' => (int) $business->id,
             'organization' => $business->organization?->name,
             'category' => $business->category?->name,
             'status' => $business->status?->name,
@@ -60,9 +76,11 @@ class BusinessController extends BaseApiController
                 'text_3' => $profile?->text_3,
                 'contact_details' => $profile?->contact_details,
                 'social_media' => $profile?->social_media,
+                'header_image_url' => $headerImageUrl,
+                'gallery_images' => $galleryImages,
                 'slug' => $profile?->slug,
             ],
-        ], 'Perfil publico obtenido correctamente');
+        ], 'Perfil público obtenido correctamente.');
     }
 
     public function indexBusinessProfiles()
