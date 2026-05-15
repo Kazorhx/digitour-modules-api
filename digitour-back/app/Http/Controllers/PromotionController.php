@@ -55,6 +55,8 @@ class PromotionController extends BaseApiController
             'highlight_text' => $this->buildHighlightText($promotion),
             'discount_percentage' => $promotion['discount_percentage'] ?? null,
             'required_points' => $promotion['required_points'] ?? null,
+            'available_promotions' => (int) ($promotion['available_promotions'] ?? 0),
+            'is_unlimited' => (bool) ($promotion['is_unlimited'] ?? true),
             'main_image_url' => ImageStorageService::getMainImageUrl(
                 ImagePathHelper::promotionBase($business->id, $promotionId)
             ),
@@ -88,6 +90,7 @@ class PromotionController extends BaseApiController
             'description' => 'required|string',
             'service_price' => 'required|numeric|min:0',
             'discount_percentage' => 'required|numeric|min:0|max:100',
+            'available_promotions' => 'required|integer|min:0',
             'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
@@ -116,6 +119,9 @@ class PromotionController extends BaseApiController
 
             $requiredPoints = PointRuleHelper::calculateRequiredPoints($discountAmount);
 
+            $availablePromotions = (int) $request->available_promotions;
+            $isUnlimited = $availablePromotions === 0;
+
             $newPromotion = [
                 'id' => $promotionId,
                 'title' => $request->title,
@@ -124,6 +130,8 @@ class PromotionController extends BaseApiController
                 'discount_percentage' => (float) $request->discount_percentage,
                 'discount_amount' => $discountAmount,
                 'required_points' => $requiredPoints,
+                'available_promotions' => $availablePromotions,
+                'is_unlimited' => $isUnlimited,
                 'softdeleted' => false,
             ];
 
@@ -180,6 +188,7 @@ class PromotionController extends BaseApiController
             'description' => 'sometimes|required|string',
             'service_price' => 'sometimes|required|numeric|min:0',
             'discount_percentage' => 'sometimes|required|numeric|min:0|max:100',
+            'available_promotions' => 'sometimes|required|integer|min:0',
         ]);
 
         $webContent = $this->getWebContent($business);
@@ -214,6 +223,13 @@ class PromotionController extends BaseApiController
 
             if ($request->has('discount_percentage')) {
                 $promotions[$key]['discount_percentage'] = (float) $request->discount_percentage;
+            }
+
+            if ($request->has('available_promotions')) {
+                $availablePromotions = (int) $request->available_promotions;
+
+                $promotions[$key]['available_promotions'] = $availablePromotions;
+                $promotions[$key]['is_unlimited'] = $availablePromotions === 0;
             }
 
             if (

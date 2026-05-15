@@ -78,13 +78,18 @@ class UserController extends BaseApiController
             'id' => (int) $user->id,
             'role_id' => (int) $user->role_id,
             'business_id' => $user->business ? (int) $user->business->id : null,
+            'status_id' => $user->business && $user->business->status_id !== null
+                ? (int) $user->business->status_id
+                : null,
             'name' => $user->name,
             'phone' => $user->phone,
             'email' => $user->email,
 
             'business' => $user->business ? [
                 'id' => (int) $user->business->id,
-                'status_id' => (int) $user->business->status_id,
+                'status_id' => $user->business->status_id !== null
+                    ? (int) $user->business->status_id
+                    : null,
                 'status_name' => $user->business->status?->name ?? 'Sin estado',
             ] : null,
         ], 'Administrador de negocio cargado exitosamente.');
