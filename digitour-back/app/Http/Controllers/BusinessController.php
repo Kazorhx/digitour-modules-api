@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreBusinessRequest;
 use App\Http\Requests\UpdateBusinessRequest;
+use App\Services\ImageStorageService;
 use App\Models\Business;
 
 class BusinessController extends BaseApiController
@@ -62,5 +63,53 @@ class BusinessController extends BaseApiController
                 'slug' => $profile?->slug,
             ],
         ], 'Perfil publico obtenido correctamente');
+    }
+
+    public function indexBusinessProfiles()
+    {
+        $businesses = Business::query()
+            ->with([
+                'category:id,name',
+                'status:id,name',
+                'webContents' => function ($query) {
+                    $query->select('id', 'business_id', 'title', 'text_1', 'slug')
+                        ->where('softdeleted', false);
+                },
+            ])
+            ->where('softdeleted', false)
+            ->whereHas('status', function ($query) {
+                $query->where('name', 'activo')
+                    ->where('softdeleted', false);
+            })
+            ->inRandomOrder()
+            ->get();
+
+        $profiles = $businesses
+            ->map(function ($business) {
+                $profileSlug = 'business-' . $business->id . '-public-profile';
+
+                $profile = $business->webContents
+                    ->firstWhere('slug', $profileSlug);
+
+                if (! $profile) {
+                    return null;
+                }
+
+                return [
+                    'id' => (int) $business->id,
+                    'business_name' => $profile->title,
+                    'description' => $profile->text_1,
+                    'category_id' => $business->category_id !== null ? (int) $business->category_id : null,
+                    'category_name' => $business->category?->name,
+                    'main_image_url' => ImageStorageService::getMainImageUrl('businesses/' . $business->id . '/header'),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return $this->success(
+            $profiles,
+            'Perfiles públicos de negocios cargados exitosamente.'
+        );
     }
 }

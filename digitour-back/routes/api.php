@@ -45,8 +45,10 @@ Route::prefix(config('api.version'))->group(function () {
 
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);
+    Route::get('businesses/profiles', [BusinessController::class, 'indexBusinessProfiles']);
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
-    Route::get('/businesses/{business}/public-profile', [BusinessController::class, 'publicProfile']);
+    Route::get('businesses/{business}/public-profile', [BusinessController::class, 'publicProfile']);
+
 
     // EVENT PUBLIC
     Route::get('businesses/{business}/events', [EventController::class, 'index']);
