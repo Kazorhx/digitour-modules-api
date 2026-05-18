@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Models\Tourist;
 use App\Support\ColumnMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\ZoneDashboardMetricHelper;
 use Illuminate\Validation\Rule;
 
 class UserController extends BaseApiController
@@ -160,5 +162,13 @@ class UserController extends BaseApiController
                 'status_name' => $user->business->status?->name ?? 'Sin estado',
             ] : null,
         ], 'Administrador de negocio actualizado exitosamente.');
+    }
+
+    public function zoneDashboardMetrics()
+    {
+        return $this->success(
+            ZoneDashboardMetricHelper::getMetrics(),
+            'Métricas del dashboard cargadas exitosamente.'
+        );
     }
 }

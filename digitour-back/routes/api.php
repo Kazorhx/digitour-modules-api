@@ -99,6 +99,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::delete('users/{user}', [UserController::class, 'destroy']);
         Route::get('business-admins/{user}', [UserController::class, 'showBusinessAdmin']);
         Route::patch('business-admins/{user}', [UserController::class, 'updateBusinessAdmin']);
+        Route::get('zone-admin/dashboard/metrics', [UserController::class, 'zoneDashboardMetrics']);
 
         // ORGANIZATIONS PRIVATE
         Route::get('organizations', [OrganizationController::class, 'index']);
