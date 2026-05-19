@@ -214,6 +214,9 @@ class ColumnMap
                 'movement_type' => 'Tipo de movimiento',
                 'created_at' => 'Fecha',
                 'points' => 'Puntos',
+                'active_events' => 'Eventos activos',
+                'active_packs' => 'Packs activos',
+                'active_promotions' => 'Promociones activas',
             ],
         ];
     }

@@ -100,6 +100,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('business-admins/{user}', [UserController::class, 'showBusinessAdmin']);
         Route::patch('business-admins/{user}', [UserController::class, 'updateBusinessAdmin']);
         Route::get('zone-admin/dashboard/metrics', [UserController::class, 'zoneDashboardMetrics']);
+        Route::get('zone-admin/dashboard/business-activity', [UserController::class, 'zoneBusinessActivityTable']);
 
         // ORGANIZATIONS PRIVATE
         Route::get('organizations', [OrganizationController::class, 'index']);

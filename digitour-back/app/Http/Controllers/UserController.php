@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Models\Business;
 use App\Models\Tourist;
 use App\Support\ColumnMap;
 use Illuminate\Http\Request;
@@ -170,5 +171,83 @@ class UserController extends BaseApiController
             ZoneDashboardMetricHelper::getMetrics(),
             'Métricas del dashboard cargadas exitosamente.'
         );
+    }
+
+    // Tabla de actividad de negocios
+    // Eventos activos: no eliminados y con fecha de realización vigente.
+    // Packs activos: no eliminados.
+    // Promociones activas: no eliminadas y con stock disponible o ilimitadas.
+    public function zoneBusinessActivityTable()
+    {
+        $columns = [
+            'business_name',
+            'active_events',
+            'active_packs',
+            'active_promotions',
+        ];
+
+        $businesses = Business::query()
+            ->with([
+                'webContents' => function ($query) {
+                    $query->select(
+                        'id',
+                        'business_id',
+                        'title',
+                        'promotions',
+                        'slug'
+                    );
+                },
+            ])
+            ->withCount([
+                'events as active_events' => function ($query) {
+                    $query
+                        ->where('softdeleted', false)
+                        ->where('event_datetime', '>=', now('America/Santiago')->format('Y-m-d H:i:s'));
+                },
+                'packs as active_packs' => function ($query) {
+                    $query->where('softdeleted', false);
+                },
+            ])
+            ->whereHas('responsibleUser', function ($query) {
+                $query
+                    ->where('role_id', 2)
+                    ->where('softdeleted', false);
+            })
+            ->whereHas('status', function ($query) {
+                $query->whereRaw('LOWER(name) = ?', ['activo']);
+            })
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $rows = $businesses->map(function ($business) {
+            $profile = $business->webContents
+                ->firstWhere('slug', 'business-' . $business->id . '-public-profile');
+
+            $promotions = $profile?->promotions ?? [];
+
+            $activePromotions = collect($promotions)
+                ->filter(function ($promotion) {
+                    $isSoftdeleted = (bool) ($promotion['softdeleted'] ?? false);
+                    $isUnlimited = (bool) ($promotion['is_unlimited'] ?? false);
+                    $availablePromotions = (int) ($promotion['available_promotions'] ?? 0);
+
+                    return ! $isSoftdeleted && (
+                        $isUnlimited || $availablePromotions > 0
+                    );
+                })
+                ->count();
+
+            return [
+                'business_name' => $profile?->title ?? 'Sin nombre',
+                'active_events' => (int) $business->active_events,
+                'active_packs' => (int) $business->active_packs,
+                'active_promotions' => (int) $activePromotions,
+            ];
+        });
+
+        return $this->success([
+            'columns' => ColumnMap::translate('businesses', $columns),
+            'rows' => $rows,
+        ], 'Actividad de negocios cargada exitosamente.');
     }
 }
