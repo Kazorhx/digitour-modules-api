@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTouristRequest;
 use App\Http\Requests\UpdateTouristRequest;
 use App\Models\Tourist;
-use Illuminate\Http\Request;
-use App\Services\TouristPointMovementService;
-use Illuminate\Support\Facades\DB;
 use App\Models\Assignment;
+use App\Models\Registration;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Services\TouristPointMovementService;
+use App\Services\ImageStorageService;
+use App\Support\ImagePathHelper;
 
 class TouristController extends BaseApiController
 {
@@ -82,6 +85,52 @@ class TouristController extends BaseApiController
         return $this->success(
             $service->getMovements($tourist),
             'Movimientos de puntos cargados exitosamente.'
+        );
+    }
+
+    // Muestra solo eventos no eliminados y con fecha vigente.
+    // Si el evento ya pasó, no se muestra aunque siga existiendo en BD.
+    public function registeredEventCards(Tourist $tourist)
+    {
+        if ($tourist->softdeleted) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        $registrations = Registration::query()
+            ->with([
+                'event.webContents:id,event_id,title,header,text_1,text_2,text_3,slug',
+            ])
+            ->where('tourist_id', $tourist->id)
+            ->whereHas('event', function ($query) {
+                $query->where('softdeleted', false)
+                    ->where('event_datetime', '>=', now('America/Santiago')->format('Y-m-d H:i:s'));
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        $events = $registrations->map(function ($registration) {
+            $event = $registration->event;
+
+            if (! $event) {
+                return null;
+            }
+
+            $content = $event->webContents->first();
+            $basePath = ImagePathHelper::eventBase($event->business_id, $event->id);
+
+            return [
+                'id' => (int) $event->id,
+                'business_id' => (int) $event->business_id,
+                'title' => $content?->title ?? $event->name,
+                'description' => $content?->text_1 ?? $content?->header,
+                'event_datetime' => $event->event_datetime,
+                'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
+            ];
+        })->filter()->values();
+
+        return $this->success(
+            $events,
+            'Eventos inscritos cargados exitosamente.'
         );
     }
 

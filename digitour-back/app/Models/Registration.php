@@ -20,6 +20,14 @@ class Registration extends Model
         'tourist_id',
     ];
 
+    protected $casts = [
+    'id' => 'integer',
+    'event_id' => 'integer',
+    'tourist_id' => 'integer',
+    'attended' => 'boolean',
+    'softdeleted' => 'boolean',
+    ];
+
     public function event()
     {
         return $this->belongsTo(Event::class, 'event_id');
