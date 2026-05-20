@@ -39,10 +39,22 @@ class AuthController extends BaseApiController
             return $this->error($validator->errors()->first(), 422);
         }
 
-        $user = User::where('email', $request->email)->first();
+        $user = User::with([
+                'role',
+                'business.status',
+            ])
+            ->where('email', $request->email)
+            ->where('softdeleted', false)
+            ->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return $this->error('Credenciales inválidas.', 401);
+        }
+
+        $businessStatusValidation = $this->validateBusinessAdminStatus($user);
+
+        if ($businessStatusValidation) {
+            return $businessStatusValidation;
         }
 
         $user->tokens()
@@ -55,8 +67,8 @@ class AuthController extends BaseApiController
             'token' => $token,
             'token_type' => 'Bearer',
             'expires_in' => 36000,
-            'user_type' => $user->role->name,
-            'user' => $user->load('role'),
+            'user_type' => $user->role?->name,
+            'user' => $user,
         ], 'Inicio de sesión exitoso.');
     }
 
@@ -481,5 +493,32 @@ class AuthController extends BaseApiController
             null,
             'Contraseña actualizada correctamente.'
         );
+    }
+
+    private function validateBusinessAdminStatus(User $user)
+    {
+        if ((int) $user->role_id !== 2) {
+            return null;
+        }
+
+        if (! $user->business) {
+            return $this->error('El administrador de negocio no tiene un negocio asociado.', 403);
+        }
+
+        $statusName = strtolower($user->business->status?->name ?? '');
+
+        if ($statusName === 'activo') {
+            return null;
+        }
+
+        if ($statusName === 'inactivo') {
+            return $this->error('Tu negocio se encuentra inactivo. No puedes iniciar sesión.', 403);
+        }
+
+        if ($statusName === 'deshabilitado') {
+            return $this->error('Tu negocio se encuentra deshabilitado. No puedes iniciar sesión.', 403);
+        }
+
+        return $this->error('Tu negocio no se encuentra activo. No puedes iniciar sesión.', 403);
     }
 }
