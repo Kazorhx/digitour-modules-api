@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\User;
 use App\Models\Tourist;
 use App\Models\Business;
+use App\Support\ColumnMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -89,5 +90,56 @@ class AssignmentController extends BaseApiController
             'Puntos por consumo asignados exitosamente.',
             201
         );
+    }
+
+    // Muestra solo movimientos positivos de puntos para trazabilidad.
+    // Si no existe negocio asociado, se muestra como Sistema Digitour.
+    public function zonePointAssignmentsTable()
+    {
+        $columns = [
+            'business_name',
+            'movement_type',
+            'tourist_name',
+            'points',
+        ];
+
+        $assignments = Assignment::query()
+            ->with([
+                'business.webContents' => function ($query) {
+                    $query->select(
+                        'id',
+                        'business_id',
+                        'title',
+                        'slug'
+                    );
+                },
+                'assignmentType:id,name',
+                'tourist:id,nickname,email',
+            ])
+            ->where('softdeleted', false)
+            ->where('points', '>', 0)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $rows = $assignments->map(function ($assignment) {
+            $business = $assignment->business;
+
+            $profile = $business?->webContents
+                ?->firstWhere('slug', 'business-' . $business->id . '-public-profile');
+
+            return [
+                'business_name' => $profile?->title ?? 'Sistema Digitour',
+                'movement_type' => $assignment->assignmentType?->name ?? 'Sin tipo',
+                'tourist_name' => $assignment->tourist?->nickname
+                    ?? $assignment->tourist?->email
+                    ?? 'Sin turista',
+                'points' => (int) $assignment->points,
+            ];
+        });
+
+        return $this->success([
+            'columns' => ColumnMap::translate('assignments', $columns),
+            'rows' => $rows,
+        ], 'Asignaciones de puntos cargadas exitosamente.');
     }
 }

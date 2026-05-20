@@ -164,6 +164,9 @@ class ColumnMap
                 'points' => 'Puntos',
                 'created_at' => 'Fecha creación',
                 'updated_at' => 'Fecha actualización',
+                'business_name' => 'Nombre negocio',
+                'movement_type' => 'Tipo de movimiento',
+                'tourist_name' => 'Nombre turista',
             ],
 
             'registrations' => [
