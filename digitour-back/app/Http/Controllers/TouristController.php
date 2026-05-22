@@ -134,6 +134,22 @@ class TouristController extends BaseApiController
         );
     }
 
+    public function searchByCode(Tourist $tourist)
+    {
+        if ($tourist->softdeleted) {
+            return $this->error('No se encontró un turista con ese código.', 404);
+        }
+
+        return $this->success([
+            'id' => (int) $tourist->id,
+            'nickname' => $tourist->nickname,
+            'email' => $tourist->email,
+            'phone' => $tourist->phone,
+            'code' => $tourist->code,
+            'points' => (int) $tourist->points,
+        ], 'Turista encontrado exitosamente.');
+    }
+
     //Determina si el perfil del turista está completamente llenado
     //Se utiliza para validar si corresponde asignar puntos por completar perfil
     private function touristProfileIsComplete(Tourist $tourist): bool
