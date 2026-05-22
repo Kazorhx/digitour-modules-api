@@ -7,49 +7,59 @@ use Illuminate\Validation\Rule;
 
 class UpdateTouristRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
+        $tourist = $this->route('tourist');
+
         return [
-            'nickname' => ['sometimes', 'string', 'max:50'],
+            'nickname' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:50',
+            ],
 
             'phone' => [
                 'sometimes',
+                'nullable',
                 'string',
                 'max:20',
                 Rule::unique('tourists', 'phone')
-                    ->ignore($this->route('tourist')->id),
+                    ->ignore($tourist->id),
             ],
 
             'email' => [
                 'sometimes',
+                'required',
                 'email',
                 'max:100',
                 Rule::unique('tourists', 'email')
-                    ->ignore($this->route('tourist')->id),
+                    ->ignore($tourist->id),
             ],
 
             'commune_id' => [
                 'sometimes',
+                'nullable',
                 'integer',
                 'exists:digitour_db.communes,id',
             ],
 
-            'birth_year' => ['sometimes', 'integer'],
+            'birth_year' => [
+                'sometimes',
+                'nullable',
+                'integer',
+            ],
 
-            'gender' => ['sometimes', 'string'],
+            'gender' => [
+                'sometimes',
+                'nullable',
+                'string',
+            ],
         ];
     }
 }
