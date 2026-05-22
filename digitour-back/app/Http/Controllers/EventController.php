@@ -6,9 +6,11 @@ use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventRequest;
 use App\Models\Business;
 use App\Models\Event;
+use App\Models\User;
 use App\Models\WebContent;
 use App\Services\ImageStorageService;
 use App\Support\ImagePathHelper;
+use App\Support\ColumnMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -216,5 +218,41 @@ class EventController extends BaseApiController
         $event->save();
 
         return $this->success(null, 'Evento restaurado correctamente.');
+    }
+
+    public function registeredTourists(Business $business, Event $event)
+    {
+        if (
+            (int) $event->business_id !== (int) $business->id ||
+            $event->softdeleted
+        ) {
+            return $this->error('Evento no encontrado para este negocio.', 404);
+        }
+
+        $columns = [
+            'tourist_name',
+            'tourist_email',
+            'tourist_phone',
+            'tourist_code',
+        ];
+
+        $rows = $event->registrations()
+            ->with('tourist:id,nickname,email,phone,code')
+            ->where('softdeleted', false)
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(function ($registration) {
+                return [
+                    'tourist_name' => $registration->tourist?->nickname ?? 'Sin nombre',
+                    'tourist_email' => $registration->tourist?->email,
+                    'tourist_phone' => $registration->tourist?->phone,
+                    'tourist_code' => $registration->tourist?->code,
+                ];
+            });
+
+        return $this->success([
+            'columns' => ColumnMap::translate('event_registrations', $columns),
+            'rows' => $rows,
+        ], 'Inscritos del evento cargados exitosamente.');
     }
 }

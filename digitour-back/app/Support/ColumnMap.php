@@ -197,6 +197,13 @@ class ColumnMap
                 'updated_at' => 'Fecha actualización',
             ],
 
+            'event_registrations' => [
+                'tourist_name' => 'Nombre turista',
+                'tourist_email' => 'Correo',
+                'tourist_phone' => 'Teléfono',
+                'tourist_code' => 'Código turista',
+            ],
+
             // aliases futuros para views o joins
             'shared' => [
                 'role_name' => 'Rol',
