@@ -12,59 +12,6 @@ use Illuminate\Support\Facades\DB;
 
 class PromotionController extends BaseApiController
 {
-    private function getWebContent(Business $business): WebContent
-    {
-        return WebContent::firstOrCreate([
-            'business_id' => $business->id,
-            'event_id' => null,
-            'pack_id' => null,
-        ], [
-            'slug' => "business-{$business->id}-promotions",
-            'promotions' => [],
-        ]);
-    }
-
-    private function formatDiscountPercentage(int|float|null $percentage): string
-    {
-        if (is_null($percentage)) {
-            return '0';
-        }
-
-        return rtrim(rtrim(number_format((float) $percentage, 2, '.', ''), '0'), '.');
-    }
-
-    private function buildHighlightText(array $promotion): string
-    {
-        $requiredPoints = (int) ($promotion['required_points'] ?? 0);
-        $discountPercentage = $this->formatDiscountPercentage($promotion['discount_percentage'] ?? 0);
-
-        return "Por tan solo {$requiredPoints} puntos, obtén un {$discountPercentage}% de descuento en esta promoción.";
-    }
-
-    private function formatPromotion(Business $business, array $promotion): array
-    {
-        $promotionId = (int) $promotion['id'];
-
-        $data = [
-            'id' => $promotionId,
-            'title' => $promotion['title'] ?? null,
-            'description' => $promotion['description']
-                ?? $promotion['header']
-                ?? $promotion['text_1']
-                ?? null,
-            'highlight_text' => $this->buildHighlightText($promotion),
-            'discount_percentage' => $promotion['discount_percentage'] ?? null,
-            'required_points' => $promotion['required_points'] ?? null,
-            'available_promotions' => (int) ($promotion['available_promotions'] ?? 0),
-            'is_unlimited' => (bool) ($promotion['is_unlimited'] ?? true),
-            'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::promotionBase($business->id, $promotionId)
-            ),
-        ];
-
-        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
-    }
-
     public function index(Business $business)
     {
         $webContent = $this->getWebContent($business);
@@ -328,5 +275,83 @@ class PromotionController extends BaseApiController
         }
 
         return $this->error('No se encontró la promoción.', 404);
+    }
+
+    // METODOS PRIVADOS
+    private function getWebContent(Business $business): WebContent
+    {
+        $slug = 'business-' . $business->id . '-promotions';
+
+        $webContent = WebContent::firstOrCreate(
+            [
+                'business_id' => $business->id,
+                'slug' => $slug,
+            ],
+            [
+                'title' => null,
+                'header' => null,
+                'text_1' => null,
+                'text_2' => null,
+                'text_3' => null,
+                'services' => null,
+                'contact_details' => null,
+                'social_media' => null,
+                'promotions' => [],
+                'display_config' => null,
+                'organizers' => null,
+                'organization_id' => null,
+                'pack_id' => null,
+                'event_id' => null,
+                'template_id' => null,
+            ]
+        );
+
+        if (! is_array($webContent->promotions)) {
+            $webContent->promotions = [];
+            $webContent->save();
+        }
+
+        return $webContent;
+    }
+
+    private function formatDiscountPercentage(int|float|null $percentage): string
+    {
+        if (is_null($percentage)) {
+            return '0';
+        }
+
+        return rtrim(rtrim(number_format((float) $percentage, 2, '.', ''), '0'), '.');
+    }
+
+    private function buildHighlightText(array $promotion): string
+    {
+        $requiredPoints = (int) ($promotion['required_points'] ?? 0);
+        $discountPercentage = $this->formatDiscountPercentage($promotion['discount_percentage'] ?? 0);
+
+        return "Por tan solo {$requiredPoints} puntos, obtén un {$discountPercentage}% de descuento en esta promoción.";
+    }
+
+    private function formatPromotion(Business $business, array $promotion): array
+    {
+        $promotionId = (int) $promotion['id'];
+
+        $data = [
+            'id' => $promotionId,
+            'title' => $promotion['title'] ?? null,
+            'description' => $promotion['description']
+                ?? $promotion['header']
+                ?? $promotion['text_1']
+                ?? null,
+            'highlight_text' => $this->buildHighlightText($promotion),
+            'discount_percentage' => $promotion['discount_percentage'] ?? null,
+            'required_points' => $promotion['required_points'] ?? null,
+            'available_promotions' => (int) ($promotion['available_promotions'] ?? 0),
+            'is_unlimited' => (bool) ($promotion['is_unlimited'] ?? true),
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::promotionBase($business->id, $promotionId)
+            ),
+        ];
+
+        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
     }
 }

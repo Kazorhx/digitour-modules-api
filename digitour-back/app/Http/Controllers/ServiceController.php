@@ -10,32 +10,6 @@ use Illuminate\Http\Request;
 
 class ServiceController extends BaseApiController
 {
-    private function getWebContent(Business $business): WebContent
-    {
-        return WebContent::firstOrCreate([
-            'business_id' => $business->id,
-            'slug' => "business-{$business->id}-services",
-        ], [
-            'event_id' => null,
-            'pack_id' => null,
-            'services' => [],
-        ]);
-    }
-
-    private function formatService(Business $business, array $service): array
-    {
-        $serviceId = (int) $service['id'];
-
-        return array_filter([
-            'id' => $serviceId,
-            'title' => $service['title'] ?? null,
-            'description' => $service['description'] ?? null,
-            'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::serviceBase($business->id, $serviceId)
-            ),
-        ], fn ($value) => ! is_null($value) && $value !== '');
-    }
-
     public function index(Business $business)
     {
         $webContent = $this->getWebContent($business);
@@ -232,5 +206,48 @@ class ServiceController extends BaseApiController
         }
 
         return $this->error('No se encontró el servicio.', 404);
+    }
+
+    private function getWebContent(Business $business): WebContent
+    {
+        $slug = 'business-' . $business->id . '-services';
+
+        return WebContent::firstOrCreate(
+            [
+                'business_id' => $business->id,
+                'slug' => $slug,
+            ],
+            [
+                'title' => null,
+                'header' => null,
+                'text_1' => null,
+                'text_2' => null,
+                'text_3' => null,
+                'services' => [],
+                'promotions' => null,
+                'contact_details' => null,
+                'social_media' => null,
+                'display_config' => null,
+                'organizers' => null,
+                'organization_id' => null,
+                'pack_id' => null,
+                'event_id' => null,
+                'template_id' => null,
+            ]
+        );
+    }
+
+    private function formatService(Business $business, array $service): array
+    {
+        $serviceId = (int) $service['id'];
+
+        return array_filter([
+            'id' => $serviceId,
+            'title' => $service['title'] ?? null,
+            'description' => $service['description'] ?? null,
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::serviceBase($business->id, $serviceId)
+            ),
+        ], fn ($value) => ! is_null($value) && $value !== '');
     }
 }
