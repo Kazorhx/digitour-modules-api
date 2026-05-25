@@ -42,6 +42,7 @@ Route::prefix(config('api.version'))->group(function () {
     // ORGANIZATIONS PUBLIC
     Route::get('organizations/{organization}/display', [OrganizationController::class, 'display']);
     Route::get('organizations/{organization}/presentation', [OrganizationController::class, 'getPresentation']);
+    Route::get('organizations/{organization}/home-items', [OrganizationController::class, 'homeItems']);
 
     // BUSINESS PUBLIC
     Route::get('businesses', [BusinessController::class, 'index']);

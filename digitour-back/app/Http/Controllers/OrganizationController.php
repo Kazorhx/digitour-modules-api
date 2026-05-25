@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\Organization;
 use App\Models\WebContent;
 use Illuminate\Http\Request;
+use App\Support\HomeItemsHelper;
 
 class OrganizationController extends BaseApiController
 {
@@ -155,5 +156,13 @@ class OrganizationController extends BaseApiController
             'title' => $webContent->title,
             'description' => $webContent->text_1,
         ], 'Presentación de la organización actualizada exitosamente.');
+    }
+
+    public function homeItems(Organization $organization)
+    {
+        return $this->success(
+            HomeItemsHelper::getItems($organization),
+            'Items del home cargados exitosamente.'
+        );
     }
 }
