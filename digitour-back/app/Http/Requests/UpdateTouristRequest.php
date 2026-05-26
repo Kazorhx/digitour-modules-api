@@ -46,7 +46,6 @@ class UpdateTouristRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'integer',
-                'exists:digitour_db.communes,id',
             ],
 
             'birth_year' => [
