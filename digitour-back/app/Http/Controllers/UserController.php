@@ -186,6 +186,14 @@ class UserController extends BaseApiController
             'active_promotions',
         ];
 
+        // Eventos activos:
+        // Se consideran activos desde que existen y no están eliminados.
+        // Dejan de contar cuando ya pasó 1 día completo después de su fecha de ejecución.
+        $eventLimitDate = now('America/Santiago')
+            ->subDay()
+            ->startOfDay()
+            ->format('Y-m-d H:i:s');
+
         $businesses = Business::query()
             ->with([
                 'webContents' => function ($query) {
@@ -199,15 +207,16 @@ class UserController extends BaseApiController
                 },
             ])
             ->withCount([
-                'events as active_events' => function ($query) {
+                'events as active_events' => function ($query) use ($eventLimitDate) {
                     $query
                         ->where('softdeleted', false)
-                        ->where('event_datetime', '>=', now('America/Santiago')->format('Y-m-d H:i:s'));
+                        ->where('event_datetime', '>=', $eventLimitDate);
                 },
                 'packs as active_packs' => function ($query) {
                     $query->where('softdeleted', false);
                 },
             ])
+            ->where('softdeleted', false)
             ->whereHas('responsibleUser', function ($query) {
                 $query
                     ->where('role_id', 2)
@@ -223,12 +232,23 @@ class UserController extends BaseApiController
             $profile = $business->webContents
                 ->firstWhere('slug', 'business-' . $business->id . '-public-profile');
 
-            $promotions = $profile?->promotions ?? [];
+            $promotionsContent = $business->webContents
+                ->firstWhere('slug', 'business-' . $business->id . '-promotions');
+
+            $promotions = $promotionsContent?->promotions ?? [];
 
             $activePromotions = collect($promotions)
                 ->filter(function ($promotion) {
-                    $isSoftdeleted = (bool) ($promotion['softdeleted'] ?? false);
-                    $isUnlimited = (bool) ($promotion['is_unlimited'] ?? false);
+                    $isSoftdeleted = filter_var(
+                        $promotion['softdeleted'] ?? false,
+                        FILTER_VALIDATE_BOOLEAN
+                    );
+
+                    $isUnlimited = filter_var(
+                        $promotion['is_unlimited'] ?? false,
+                        FILTER_VALIDATE_BOOLEAN
+                    );
+
                     $availablePromotions = (int) ($promotion['available_promotions'] ?? 0);
 
                     return ! $isSoftdeleted && (
