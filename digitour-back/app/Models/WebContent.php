@@ -34,11 +34,30 @@ class WebContent extends Model
     ];
 
     protected $casts = [
-    'display_config' => 'array',
-    'organizers' => 'array',
-    'services' => 'array',
-    'promotions' => 'array',
+        'display_config' => 'array',
+        'organizers' => 'array',
+        'services' => 'array',
+        'promotions' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (WebContent $webContent) {
+            if (! $webContent->business_id) {
+                return;
+            }
+
+            $organizationId = Business::query()
+                ->where('id', $webContent->business_id)
+                ->value('organization_id');
+
+            if (! $organizationId) {
+                return;
+            }
+
+            $webContent->organization_id = $organizationId;
+        });
+    }
 
     public function organization()
     {
