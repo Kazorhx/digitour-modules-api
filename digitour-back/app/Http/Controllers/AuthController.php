@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Business;
 use App\Models\WebContent;
 use App\Models\Commune;
+use App\Models\Organization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -162,7 +163,25 @@ class AuthController extends BaseApiController
         PHPMailerService $mailer,
         RegistrationTokenService $tokens
     ) {
-        $token = $tokens->generate($request->email);
+        $zoneAdmin = $request->user();
+
+        if (! $zoneAdmin) {
+            return $this->error('No autenticado.', 401);
+        }
+
+        $organization = Organization::query()
+            ->where('responsible_user_id', $zoneAdmin->id)
+            ->where('softdeleted', false)
+            ->first();
+
+        if (! $organization) {
+            return $this->error('No se encontró una organización asociada al administrador de zona.', 422);
+        }
+
+        $token = $tokens->generate(
+            $request->email,
+            $organization->id
+        );
 
         $frontendUrl = rtrim(config('app.frontend_url'), '/');
 
@@ -196,11 +215,14 @@ class AuthController extends BaseApiController
         CompleteBusinessAdminRegistrationRequest $request,
         RegistrationTokenService $tokens
     ) {
-        $email = $tokens->getEmailByToken($request->token);
+        $payload = $tokens->getPayloadByToken($request->token);
 
-        if (! $email) {
+        if (! $payload) {
             return $this->error('El enlace es inválido o ha expirado.', 422);
         }
+
+        $email = $payload['email'];
+        $organizationId = (int) $payload['organization_id'];
 
         if (User::where('email', $email)->exists()) {
             $tokens->delete($request->token);
@@ -225,13 +247,14 @@ class AuthController extends BaseApiController
             ]);
 
             $business = Business::create([
-                'organization_id'     => 1,
+                'organization_id'     => $organizationId,
                 'responsible_user_id' => $user->id,
                 'category_id'         => null,
                 'status_id'           => 1,
             ]);
 
             WebContent::create([
+                'organization_id' => $business->organization_id,
                 'business_id'     => $business->id,
                 'title'           => $request->name,
                 'header'          => null,
