@@ -28,6 +28,8 @@ class StorePackRequest extends FormRequest
             'text_2' => ['nullable', 'string'],
             'text_3' => ['nullable', 'string'],
             'slug' => ['nullable', 'string', 'max:255'],
+            'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'organizers' => ['sometimes', 'array'],
         ];
     }
 }

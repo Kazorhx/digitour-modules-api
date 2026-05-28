@@ -22,12 +22,13 @@ class UpdatePackRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string', 'max:255'],
-            'header' => ['required', 'string', 'max:255'],
-            'text_1' => ['nullable', 'string'],
-            'text_2' => ['nullable', 'string'],
-            'text_3' => ['nullable', 'string'],
-            'slug' => ['nullable', 'string', 'max:255'],
+            'title' => ['sometimes', 'string', 'max:255'],
+            'header' => ['sometimes', 'string', 'max:255'],
+            'text_1' => ['sometimes', 'nullable', 'string'],
+            'text_2' => ['sometimes', 'nullable', 'string'],
+            'text_3' => ['sometimes', 'nullable', 'string'],
+            'slug' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'organizers' => ['sometimes', 'array'],
         ];
     }
 }

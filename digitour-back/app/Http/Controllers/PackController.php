@@ -48,41 +48,80 @@ class PackController extends BaseApiController
 
     public function store(StorePackRequest $request, Business $business)
     {
-        $request->validate([
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
 
         try {
             $pack = Pack::create([
                 'business_id' => $business->id,
-                'name' => $request->title,
+                'name' => $validated['title'],
                 'softdeleted' => false,
             ]);
 
-            WebContent::create([
+            $organizers = collect([
+                [
+                    'business_id' => (int) $business->id,
+                    'role' => 'main_organizer',
+                    'role_label' => 'Organizador principal',
+                ],
+            ]);
+
+            if (! empty($validated['organizers'])) {
+                $collaborators = collect($validated['organizers'])
+                    ->filter(function ($organizer) use ($business) {
+                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
+                    })
+                    ->map(function ($organizer) {
+                        return [
+                            'business_id' => (int) $organizer['business_id'],
+                            'role' => 'collaborator',
+                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
+                        ];
+                    });
+
+                $organizers = $organizers
+                    ->merge($collaborators)
+                    ->unique('business_id')
+                    ->values();
+            }
+
+            $webContent = WebContent::create([
                 'business_id' => $business->id,
                 'pack_id' => $pack->id,
-                'title' => $request->title,
-                'header' => $request->header,
-                'text_1' => $request->text_1,
-                'text_2' => $request->text_2,
-                'text_3' => $request->text_3,
-                'slug' => Str::slug($request->input('slug') ?: $request->title),
+                'title' => $validated['title'],
+                'header' => $validated['header'],
+                'text_1' => $validated['text_1'] ?? null,
+                'text_2' => $validated['text_2'] ?? null,
+                'text_3' => $validated['text_3'] ?? null,
+                'slug' => Str::slug($request->input('slug') ?: $validated['title']),
+                'organizers' => $organizers->toArray(),
             ]);
 
             $basePath = ImagePathHelper::packBase($business->id, $pack->id);
 
-            ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
+            ImageStorageService::saveMainImage(
+                $basePath,
+                $request->file('main_image')
+            );
 
             DB::commit();
 
             return $this->success([
                 'id' => $pack->id,
-                'title' => $request->title,
-                'header' => $request->header,
+                'business_id' => (int) $pack->business_id,
+                'title' => $webContent->title,
+                'header' => $webContent->header,
+                'text_1' => $webContent->text_1,
+                'text_2' => $webContent->text_2,
+                'text_3' => $webContent->text_3,
+                'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
+                'organizers' => $this->formatOrganizers(
+                    $webContent->organizers ?? [],
+                    $webContent->organization_id ?? $business->organization_id
+                ),
+                'softdeleted' => (bool) $pack->softdeleted,
             ], 'Pack creado exitosamente.', 201);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -102,6 +141,7 @@ class PackController extends BaseApiController
         }
 
         $webContent = WebContent::query()
+            ->where('business_id', $business->id)
             ->where('pack_id', $pack->id)
             ->first();
 
@@ -117,6 +157,10 @@ class PackController extends BaseApiController
             'main_image_url' => ImageStorageService::getMainImageUrl(
                 ImagePathHelper::packBase($business->id, $pack->id)
             ),
+            'organizers' => $this->formatOrganizers(
+                $webContent?->organizers ?? [],
+                $webContent?->organization_id ?? $business->organization_id
+            ),
             'softdeleted' => (bool) $pack->softdeleted,
         ], 'Pack cargado exitosamente.');
     }
@@ -127,35 +171,77 @@ class PackController extends BaseApiController
             return $this->error('No se encontró el pack asociado a este empresario.', 404);
         }
 
+        if ((bool) $pack->softdeleted === true) {
+            return $this->error('No se encontró el pack asociado a este empresario.', 404);
+        }
+
+        $validated = $request->validated();
+
         DB::beginTransaction();
 
         try {
-            $pack->update([
-                'name' => $request->title,
-            ]);
+            $pack->fill(array_filter([
+                'name' => $validated['title'] ?? null,
+            ], fn ($value) => ! is_null($value)));
+
+            if ($pack->isDirty()) {
+                $pack->save();
+            }
 
             $webContent = WebContent::query()
-                ->firstOrNew(['pack_id' => $pack->id]);
+                ->firstOrNew([
+                    'business_id' => $business->id,
+                    'pack_id' => $pack->id,
+                ]);
 
             $webContent->business_id = $business->id;
             $webContent->pack_id = $pack->id;
-            $webContent->title = $request->title;
-            $webContent->header = $request->header;
-            $webContent->text_1 = $request->text_1;
-            $webContent->text_2 = $request->text_2;
-            $webContent->text_3 = $request->text_3;
-            $webContent->slug = Str::slug($request->input('slug') ?: $request->title);
+
+            $webContent->fill(collect($validated)
+                ->only([
+                    'title',
+                    'header',
+                    'text_1',
+                    'text_2',
+                    'text_3',
+                ])
+                ->toArray()
+            );
+
+            if (array_key_exists('slug', $validated) || array_key_exists('title', $validated)) {
+                $slugSource = $validated['slug']
+                    ?? $validated['title']
+                    ?? $webContent->title
+                    ?? $pack->name;
+
+                $webContent->slug = Str::slug($slugSource);
+            }
+
+            if (array_key_exists('organizers', $validated)) {
+                $webContent->organizers = $validated['organizers'] ?? [];
+            }
+
             $webContent->save();
 
             DB::commit();
 
             return $this->success([
                 'id' => $pack->id,
+                'business_id' => (int) $pack->business_id,
                 'title' => $webContent->title,
                 'header' => $webContent->header,
+                'text_1' => $webContent->text_1,
+                'text_2' => $webContent->text_2,
+                'text_3' => $webContent->text_3,
+                'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
                     ImagePathHelper::packBase($business->id, $pack->id)
                 ),
+                'organizers' => $this->formatOrganizers(
+                    $webContent->organizers ?? [],
+                    $webContent->organization_id ?? $business->organization_id
+                ),
+                'softdeleted' => (bool) $pack->softdeleted,
             ], 'Pack actualizado exitosamente.');
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -210,5 +296,79 @@ class PackController extends BaseApiController
         $pack->save();
 
         return $this->success(null, 'Pack restaurado correctamente.');
+    }
+
+    // MÉTODO QUE ENRIQUECE A LOS COLABORADORES AL DEVOLVER SU DATA
+    private function formatOrganizers(array $organizers, ?int $organizationId = null): array
+    {
+        if (empty($organizers)) {
+            return [];
+        }
+
+        $businessIds = collect($organizers)
+            ->pluck('business_id')
+            ->filter()
+            ->map(fn ($businessId) => (int) $businessId)
+            ->unique()
+            ->values();
+
+        if ($businessIds->isEmpty()) {
+            return [];
+        }
+
+        $businesses = Business::query()
+            ->with([
+                'category',
+                'webContents' => function ($query) {
+                    $query->select(
+                        'id',
+                        'business_id',
+                        'title',
+                        'slug'
+                    )
+                    ->whereRaw("slug LIKE ?", ['business-%-public-profile']);
+                },
+            ])
+            ->whereIn('id', $businessIds)
+            ->when($organizationId, function ($query) use ($organizationId) {
+                $query->where('organization_id', $organizationId);
+            })
+            ->get()
+            ->keyBy('id');
+
+        return collect($organizers)
+            ->map(function ($organizer) use ($businesses) {
+                $businessId = (int) ($organizer['business_id'] ?? 0);
+
+                if (! $businessId) {
+                    return null;
+                }
+
+                $business = $businesses->get($businessId);
+
+                if (! $business) {
+                    return null;
+                }
+
+                $profile = $business->webContents
+                    ->firstWhere('slug', 'business-' . $businessId . '-public-profile');
+
+                return [
+                    'business_id' => $businessId,
+                    'role' => $organizer['role'] ?? null,
+                    'role_label' => $organizer['role_label'] ?? null,
+                    'business_name' => $profile?->title,
+                    'category_id' => $business?->category_id !== null
+                        ? (int) $business->category_id
+                        : null,
+                    'category_name' => $business?->category?->name,
+                    'header_image_url' => ImageStorageService::getMainImageUrl(
+                        ImagePathHelper::businessHeader($businessId)
+                    ),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->toArray();
     }
 }
