@@ -51,43 +51,82 @@ class EventController extends BaseApiController
 
     public function store(StoreEventRequest $request, Business $business)
     {
-        $request->validate([
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
 
         try {
             $event = Event::create([
                 'business_id' => $business->id,
-                'name' => $request->title,
-                'event_datetime' => $request->event_datetime,
+                'name' => $validated['title'],
+                'event_datetime' => $validated['event_datetime'],
                 'softdeleted' => false,
             ]);
 
-            WebContent::create([
+            $organizers = collect([
+                [
+                    'business_id' => (int) $business->id,
+                    'role' => 'main_organizer',
+                    'role_label' => 'Organizador principal',
+                ],
+            ]);
+
+            if (! empty($validated['organizers'])) {
+                $collaborators = collect($validated['organizers'])
+                    ->filter(function ($organizer) use ($business) {
+                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
+                    })
+                    ->map(function ($organizer) {
+                        return [
+                            'business_id' => (int) $organizer['business_id'],
+                            'role' => 'collaborator',
+                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
+                        ];
+                    });
+
+                $organizers = $organizers
+                    ->merge($collaborators)
+                    ->unique('business_id')
+                    ->values();
+            }
+
+            $webContent = WebContent::create([
                 'business_id' => $business->id,
                 'event_id' => $event->id,
-                'title' => $request->title,
-                'header' => $request->header,
-                'text_1' => $request->text_1,
-                'text_2' => $request->text_2,
-                'text_3' => $request->text_3,
-                'slug' => Str::slug($request->input('slug') ?: $request->title),
+                'title' => $validated['title'],
+                'header' => $validated['header'],
+                'text_1' => $validated['text_1'] ?? null,
+                'text_2' => $validated['text_2'] ?? null,
+                'text_3' => $validated['text_3'] ?? null,
+                'slug' => Str::slug($request->input('slug') ?: $validated['title']),
+                'organizers' => $organizers->toArray(),
             ]);
 
             $basePath = ImagePathHelper::eventBase($business->id, $event->id);
 
-            ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
+            ImageStorageService::saveMainImage(
+                $basePath,
+                $request->file('main_image')
+            );
 
             DB::commit();
 
             return $this->success([
                 'id' => $event->id,
-                'title' => $request->title,
-                'header' => $request->header,
+                'business_id' => (int) $event->business_id,
+                'title' => $webContent->title,
+                'header' => $webContent->header,
+                'text_1' => $webContent->text_1,
+                'text_2' => $webContent->text_2,
+                'text_3' => $webContent->text_3,
+                'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
                 'event_datetime' => $event->event_datetime,
+                'organizers' => $this->formatOrganizers(
+                    $webContent->organizers ?? [],
+                    $webContent->organization_id ?? $business->organization_id
+                ),
+                'softdeleted' => (bool) $event->softdeleted,
             ], 'Evento creado exitosamente.', 201);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -107,6 +146,7 @@ class EventController extends BaseApiController
         }
 
         $webContent = WebContent::query()
+            ->where('business_id', $business->id)
             ->where('event_id', $event->id)
             ->first();
 
@@ -123,6 +163,10 @@ class EventController extends BaseApiController
                 ImagePathHelper::eventBase($business->id, $event->id)
             ),
             'event_datetime' => $event->event_datetime,
+            'organizers' => $this->formatOrganizers(
+                $webContent?->organizers ?? [],
+                $webContent?->organization_id ?? $business->organization_id
+            ),
             'softdeleted' => (bool) $event->softdeleted,
         ], 'Evento cargado exitosamente.');
     }
@@ -133,37 +177,79 @@ class EventController extends BaseApiController
             return $this->error('No se encontró el evento asociado a este empresario.', 404);
         }
 
+        if ((bool) $event->softdeleted === true) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        $validated = $request->validated();
+
         DB::beginTransaction();
 
         try {
-            $event->update([
-                'name' => $request->title,
-                'event_datetime' => $request->event_datetime,
-            ]);
+            $event->fill(array_filter([
+                'name' => $validated['title'] ?? null,
+                'event_datetime' => $validated['event_datetime'] ?? null,
+            ], fn ($value) => ! is_null($value)));
+
+            if ($event->isDirty()) {
+                $event->save();
+            }
 
             $webContent = WebContent::query()
-                ->firstOrNew(['event_id' => $event->id]);
+                ->firstOrNew([
+                    'business_id' => $business->id,
+                    'event_id' => $event->id,
+                ]);
 
             $webContent->business_id = $business->id;
             $webContent->event_id = $event->id;
-            $webContent->title = $request->title;
-            $webContent->header = $request->header;
-            $webContent->text_1 = $request->text_1;
-            $webContent->text_2 = $request->text_2;
-            $webContent->text_3 = $request->text_3;
-            $webContent->slug = Str::slug($request->input('slug') ?: $request->title);
+
+            $webContent->fill(collect($validated)
+                ->only([
+                    'title',
+                    'header',
+                    'text_1',
+                    'text_2',
+                    'text_3',
+                ])
+                ->toArray()
+            );
+
+            if (array_key_exists('slug', $validated) || array_key_exists('title', $validated)) {
+                $slugSource = $validated['slug']
+                    ?? $validated['title']
+                    ?? $webContent->title
+                    ?? $event->name;
+
+                $webContent->slug = Str::slug($slugSource);
+            }
+
+            if (array_key_exists('organizers', $validated)) {
+                $webContent->organizers = $validated['organizers'] ?? [];
+            }
+
             $webContent->save();
 
             DB::commit();
 
             return $this->success([
                 'id' => $event->id,
+                'business_id' => (int) $event->business_id,
                 'title' => $webContent->title,
                 'header' => $webContent->header,
+                'text_1' => $webContent->text_1,
+                'text_2' => $webContent->text_2,
+                'text_3' => $webContent->text_3,
+                'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
                     ImagePathHelper::eventBase($business->id, $event->id)
                 ),
                 'event_datetime' => $event->event_datetime,
+                'organizers' => $this->formatOrganizers(
+                    $webContent->organizers ?? [],
+                    $webContent->organization_id ?? $business->organization_id
+                ),
+                'softdeleted' => (bool) $event->softdeleted,
             ], 'Evento actualizado exitosamente.');
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -254,5 +340,73 @@ class EventController extends BaseApiController
             'columns' => ColumnMap::translate('event_registrations', $columns),
             'rows' => $rows,
         ], 'Inscritos del evento cargados exitosamente.');
+    }
+
+    // MÉTODO PRIVADO QUE ENRIQUECE LA RESPUESTA DE LOS ORGANIZADORES EN BASE A LO QUE HAY EN DB
+    private function formatOrganizers(array $organizers, ?int $organizationId = null): array
+    {
+        if (empty($organizers)) {
+            return [];
+        }
+
+        $businessIds = collect($organizers)
+            ->pluck('business_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($businessIds->isEmpty()) {
+            return [];
+        }
+
+        $businessesQuery = Business::query()
+            ->with([
+                'category',
+                'webContents' => function ($query) {
+                    $query->select(
+                        'id',
+                        'business_id',
+                        'title',
+                        'slug'
+                    );
+                },
+            ])
+            ->whereIn('id', $businessIds);
+
+        if ($organizationId) {
+            $businessesQuery->where('organization_id', $organizationId);
+        }
+
+        $businesses = $businessesQuery
+            ->get()
+            ->keyBy('id');
+
+        return collect($organizers)
+            ->map(function ($organizer) use ($businesses) {
+                $businessId = (int) ($organizer['business_id'] ?? 0);
+
+                $business = $businesses->get($businessId);
+
+                $profile = $business?->webContents
+                    ?->firstWhere('slug', 'business-' . $businessId . '-public-profile');
+
+                return [
+                    'business_id' => $businessId,
+                    'role' => $organizer['role'] ?? null,
+                    'role_label' => $organizer['role_label'] ?? null,
+                    'business_name' => $profile?->title,
+                    'category_id' => $business?->category_id !== null
+                        ? (int) $business->category_id
+                        : null,
+                    'category_name' => $business?->category?->name,
+                    'header_image_url' => $business
+                        ? ImageStorageService::getMainImageUrl(
+                            ImagePathHelper::businessHeader($businessId)
+                        )
+                        : null,
+                ];
+            })
+            ->values()
+            ->toArray();
     }
 }
