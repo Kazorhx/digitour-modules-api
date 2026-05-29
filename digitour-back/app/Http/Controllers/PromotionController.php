@@ -130,7 +130,7 @@ class PromotionController extends BaseApiController
 
     public function update(Request $request, Business $business, int $promotionId)
     {
-        $request->validate([
+        $validated = $request->validate([
             'title' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|required|string',
             'service_price' => 'sometimes|required|numeric|min:0',
@@ -150,30 +150,24 @@ class PromotionController extends BaseApiController
                 return $this->error('No se encontró la promoción.', 404);
             }
 
-            if ($request->has('title')) {
-                $promotions[$key]['title'] = $request->title;
+            if (array_key_exists('title', $validated)) {
+                $promotions[$key]['title'] = $validated['title'];
             }
 
-            if ($request->has('description')) {
-                $promotions[$key]['description'] = $request->description;
-
-                unset(
-                    $promotions[$key]['header'],
-                    $promotions[$key]['text_1'],
-                    $promotions[$key]['text_2']
-                );
+            if (array_key_exists('description', $validated)) {
+                $promotions[$key]['description'] = $validated['description'];
             }
 
-            if ($request->has('service_price')) {
-                $promotions[$key]['service_price'] = (int) $request->service_price;
+            if (array_key_exists('service_price', $validated)) {
+                $promotions[$key]['service_price'] = (int) $validated['service_price'];
             }
 
-            if ($request->has('discount_percentage')) {
-                $promotions[$key]['discount_percentage'] = (float) $request->discount_percentage;
+            if (array_key_exists('discount_percentage', $validated)) {
+                $promotions[$key]['discount_percentage'] = (float) $validated['discount_percentage'];
             }
 
-            if ($request->has('available_promotions')) {
-                $availablePromotions = (int) $request->available_promotions;
+            if (array_key_exists('available_promotions', $validated)) {
+                $availablePromotions = (int) $validated['available_promotions'];
 
                 $promotions[$key]['available_promotions'] = $availablePromotions;
                 $promotions[$key]['is_unlimited'] = $availablePromotions === 0;
@@ -338,10 +332,7 @@ class PromotionController extends BaseApiController
         $data = [
             'id' => $promotionId,
             'title' => $promotion['title'] ?? null,
-            'description' => $promotion['description']
-                ?? $promotion['header']
-                ?? $promotion['text_1']
-                ?? null,
+            'description' => $promotion['description'] ?? null,
             'highlight_text' => $this->buildHighlightText($promotion),
             'discount_percentage' => $promotion['discount_percentage'] ?? null,
             'required_points' => $promotion['required_points'] ?? null,
