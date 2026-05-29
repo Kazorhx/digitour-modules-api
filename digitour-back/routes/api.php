@@ -94,7 +94,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('tourists/{tourist}/registered-events', [TouristController::class, 'registeredEventCards']);
 
         // ASSIGNMENT PRIVATE
-        Route::post('users/{user}/tourists/{tourist}/assignments/consumption', [AssignmentController::class, 'assignConsumptionPoints']);
+        Route::post('businesses/{business}/tourists/{tourist}/assignments/consumption', [AssignmentController::class, 'assignConsumptionPoints']);
         Route::get('zone-admin/dashboard/point-assignments', [AssignmentController::class, 'zonePointAssignmentsTable']);
 
         // USERS PRIVATE

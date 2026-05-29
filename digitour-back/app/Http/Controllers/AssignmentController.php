@@ -40,12 +40,10 @@ class AssignmentController extends BaseApiController
         return $this->success(null, 'Assignment deleted successfully.');
     }
 
-    public function assignConsumptionPoints(Request $request, User $user, Tourist $tourist)
+    public function assignConsumptionPoints(Request $request, Business $business, Tourist $tourist)
     {
-        $authUser = $request->user();
-
-        if (! $authUser || $authUser->id !== $user->id) {
-            return $this->error('El usuario enviado no coincide con el usuario autenticado.', 403);
+        if ((bool) $business->softdeleted === true) {
+            return $this->error('No se encontró el negocio.', 404);
         }
 
         $validator = Validator::make($request->all(), [
@@ -58,14 +56,6 @@ class AssignmentController extends BaseApiController
 
         if ($validator->fails()) {
             return $this->error($validator->errors()->first(), 422);
-        }
-
-        $business = Business::where('responsible_user_id', $user->id)
-            ->where('softdeleted', false)
-            ->first();
-
-        if (! $business) {
-            return $this->error('No se encontró un negocio asociado al usuario autenticado.', 404);
         }
 
         $assignment = DB::transaction(function () use ($request, $tourist, $business) {
