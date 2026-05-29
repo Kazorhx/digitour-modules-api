@@ -271,6 +271,40 @@ class PromotionController extends BaseApiController
         return $this->error('No se encontró la promoción.', 404);
     }
 
+    public function availablePromotionsForRedemption(Business $business)
+    {
+        $webContent = $this->getWebContent($business);
+        $promotions = $webContent->promotions ?? [];
+
+        $availablePromotions = collect($promotions)
+            ->filter(function ($promotion) {
+                $isSoftdeleted = filter_var(
+                    $promotion['softdeleted'] ?? false,
+                    FILTER_VALIDATE_BOOLEAN
+                );
+
+                $isUnlimited = filter_var(
+                    $promotion['is_unlimited'] ?? false,
+                    FILTER_VALIDATE_BOOLEAN
+                );
+
+                $availablePromotions = (int) ($promotion['available_promotions'] ?? 0);
+
+                return ! $isSoftdeleted && (
+                    $isUnlimited || $availablePromotions > 0
+                );
+            })
+            ->map(function ($promotion) use ($business) {
+                return $this->formatPromotionForRedemption($business, $promotion);
+            })
+            ->values();
+
+        return $this->success(
+            $availablePromotions,
+            'Promociones disponibles para canje cargadas exitosamente.'
+        );
+    }
+
     // METODOS PRIVADOS
     private function getWebContent(Business $business): WebContent
     {
@@ -338,6 +372,38 @@ class PromotionController extends BaseApiController
             'required_points' => $promotion['required_points'] ?? null,
             'available_promotions' => (int) ($promotion['available_promotions'] ?? 0),
             'is_unlimited' => (bool) ($promotion['is_unlimited'] ?? true),
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::promotionBase($business->id, $promotionId)
+            ),
+        ];
+
+        return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
+    }
+
+    private function formatPromotionForRedemption(Business $business, array $promotion): array
+    {
+        $promotionId = (int) $promotion['id'];
+
+        $servicePrice = (int) ($promotion['service_price'] ?? 0);
+        $discountAmount = (int) ($promotion['discount_amount'] ?? 0);
+        $cashAmountToPay = max(0, $servicePrice - $discountAmount);
+
+        $data = [
+            'id' => $promotionId,
+            'title' => $promotion['title'] ?? null,
+            'description' => $promotion['description'] ?? null,
+            'service_price' => $servicePrice,
+            'discount_percentage' => isset($promotion['discount_percentage'])
+                ? (float) $promotion['discount_percentage']
+                : null,
+            'discount_amount' => $discountAmount,
+            'required_points' => (int) ($promotion['required_points'] ?? 0),
+            'cash_amount_to_pay' => $cashAmountToPay,
+            'available_promotions' => (int) ($promotion['available_promotions'] ?? 0),
+            'is_unlimited' => filter_var(
+                $promotion['is_unlimited'] ?? false,
+                FILTER_VALIDATE_BOOLEAN
+            ),
             'main_image_url' => ImageStorageService::getMainImageUrl(
                 ImagePathHelper::promotionBase($business->id, $promotionId)
             ),

@@ -342,6 +342,39 @@ class EventController extends BaseApiController
         ], 'Inscritos del evento cargados exitosamente.');
     }
 
+    public function availableEventsForRegistration(Business $business)
+    {
+        $todayMinusOneDay = now('America/Santiago')
+            ->subDay()
+            ->toDateString();
+
+        $events = Event::query()
+            ->where('business_id', $business->id)
+            ->where('softdeleted', false)
+            ->whereDate('event_datetime', '>=', $todayMinusOneDay)
+            ->orderBy('event_datetime', 'asc')
+            ->get();
+
+        $eventIds = $events->pluck('id');
+
+        $webContents = WebContent::query()
+            ->where('business_id', $business->id)
+            ->whereIn('event_id', $eventIds)
+            ->get()
+            ->keyBy('event_id');
+
+        $rows = $events->map(function ($event) use ($business, $webContents) {
+            $webContent = $webContents->get($event->id);
+
+            return $this->formatEventForRegistration($business, $event, $webContent);
+        })->values();
+
+        return $this->success(
+            $rows,
+            'Eventos disponibles para inscripción cargados exitosamente.'
+        );
+    }
+
     // MÉTODO PRIVADO QUE ENRIQUECE LA RESPUESTA DE LOS ORGANIZADORES EN BASE A LO QUE HAY EN DB
     private function formatOrganizers(array $organizers, ?int $organizationId = null): array
     {
@@ -408,5 +441,26 @@ class EventController extends BaseApiController
             })
             ->values()
             ->toArray();
+    }
+
+    private function formatEventForRegistration(
+        Business $business,
+        Event $event,
+        ?WebContent $webContent = null
+    ): array {
+        return [
+            'id' => (int) $event->id,
+            'business_id' => (int) $event->business_id,
+            'title' => $webContent?->title ?? $event->name,
+            'header' => $webContent?->header,
+            'text_1' => $webContent?->text_1,
+            'text_2' => $webContent?->text_2,
+            'text_3' => $webContent?->text_3,
+            'slug' => $webContent?->slug,
+            'main_image_url' => ImageStorageService::getMainImageUrl(
+                ImagePathHelper::eventBase($business->id, $event->id)
+            ),
+            'event_datetime' => $event->event_datetime,
+        ];
     }
 }

@@ -50,10 +50,9 @@ Route::prefix(config('api.version'))->group(function () {
     Route::get('businesses/{business}', [BusinessController::class, 'show']);
     Route::get('businesses/{business}/public-profile', [BusinessController::class, 'publicProfile']);
 
-
     // EVENT PUBLIC
     Route::get('businesses/{business}/events', [EventController::class, 'index']);
-    Route::get('businesses/{business}/events/{event}', [EventController::class, 'show']);
+    Route::get('businesses/{business}/events/{event}', [EventController::class, 'show'])->whereNumber('event');
 
     // PACK PUBLIC
     Route::get('businesses/{business}/packs', [PackController::class, 'index']);
@@ -61,7 +60,7 @@ Route::prefix(config('api.version'))->group(function () {
 
     // PROMOTION PUBLIC
     Route::get('businesses/{business}/promotions', [PromotionController::class, 'index']);
-    Route::get('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'show']);
+    Route::get('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'show'])->whereNumber('promotionId');
 
     // SERVICE PUBLIC
     Route::get('businesses/{business}/services', [ServiceController::class, 'index']);
@@ -131,6 +130,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('businesses/{business}/events/{event}/main-image', [EventController::class, 'updateMainImage']);
         Route::delete('businesses/{business}/events/{event}', [EventController::class, 'destroy']);
         Route::post('businesses/{business}/events/{event}/restore', [EventController::class, 'restore']);
+        Route::get('businesses/{business}/events/available-for-registration',[EventController::class, 'availableEventsForRegistration']);
 
         // PACK PRIVATE
         Route::post('businesses/{business}/packs', [PackController::class, 'store']);
@@ -145,7 +145,8 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('businesses/{business}/promotions/{promotionId}/main-image', [PromotionController::class, 'updateMainImage']);
         Route::delete('businesses/{business}/promotions/{promotionId}', [PromotionController::class, 'destroy']);
         Route::post('businesses/{business}/promotions/{promotionId}/restore', [PromotionController::class, 'restore']);
-
+        Route::get('businesses/{business}/promotions/available-for-redemption',[PromotionController::class, 'availablePromotionsForRedemption']);
+        
         // SERVICE PRIVATE
         Route::post('businesses/{business}/services', [ServiceController::class, 'store']);
         Route::put('businesses/{business}/services/{serviceId}', [ServiceController::class, 'update']);
