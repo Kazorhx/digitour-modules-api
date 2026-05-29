@@ -80,7 +80,6 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('business-admin/register-link', [AuthController::class, 'sendBusinessAdminRegistrationLink']);
 
         // EVENT PRIVATE (TURISTA)
-        Route::post('registrations', [RegistrationController::class, 'store']);
         Route::get('businesses/{business}/events/{event}/registered-tourists', [EventController::class, 'registeredTourists']);
 
         // TOURIST PRIVATE
@@ -89,7 +88,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('tourists/by-code/{tourist:code}', [TouristController::class, 'searchByCode']);
         Route::patch('tourists/{tourist}/profile', [TouristController::class, 'update']);
         Route::get('tourists/{tourist}/point-movements', [TouristController::class, 'pointMovements']);
-        Route::post('tourists/{tourist}/events/{event}/register', [RegistrationController::class, 'registerTouristToEvent']);
+        Route::post('businesses/{business}/events/{event}/tourists/{tourist}/registrations',[RegistrationController::class, 'registerTouristToEvent'])->whereNumber('business')->whereNumber('event')->whereNumber('tourist');
         Route::get('tourists/{tourist}/registered-events', [TouristController::class, 'registeredEventCards']);
 
         // ASSIGNMENT PRIVATE
