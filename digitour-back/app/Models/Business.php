@@ -64,4 +64,9 @@ class Business extends Model
     {
         return $this->hasMany(DiscountRedemptionHistory::class, 'business_id');
     }
+
+    public function registrations()
+    {
+        return $this->hasMany(Registration::class, 'business_id');
+    }
 }

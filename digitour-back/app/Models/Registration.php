@@ -16,17 +16,25 @@ class Registration extends Model
     protected $fillable = [
         'date',
         'attended',
+        'business_id',
         'event_id',
         'tourist_id',
+        'softdeleted',
     ];
 
     protected $casts = [
-    'id' => 'integer',
-    'event_id' => 'integer',
-    'tourist_id' => 'integer',
-    'attended' => 'boolean',
-    'softdeleted' => 'boolean',
+        'id' => 'integer',
+        'business_id' => 'integer',
+        'event_id' => 'integer',
+        'tourist_id' => 'integer',
+        'attended' => 'boolean',
+        'softdeleted' => 'boolean',
     ];
+
+    public function business()
+    {
+        return $this->belongsTo(Business::class, 'business_id');
+    }
 
     public function event()
     {
