@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateTouristRequest;
 use App\Models\Tourist;
 use App\Models\Assignment;
 use App\Models\Registration;
+use App\Models\Business;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\TouristPointMovementService;
@@ -148,6 +149,67 @@ class TouristController extends BaseApiController
             'code' => $tourist->code,
             'points' => (int) $tourist->points,
         ], 'Turista encontrado exitosamente.');
+    }
+
+    // Muestra eventos donde el turista está inscrito dentro de un negocio específico.
+    // Pensado para la interfaz de lectura QR / asignación de puntos por asistencia.
+    public function businessRegisteredEventCards(Business $business, Tourist $tourist)
+    {
+        if ((bool) $business->softdeleted === true) {
+            return $this->error('Negocio no encontrado.', 404);
+        }
+
+        if ((bool) $tourist->softdeleted === true) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        $activeThreshold = now('America/Santiago')
+            ->subDay()
+            ->startOfDay()
+            ->format('Y-m-d H:i:s');
+
+        $registrations = Registration::query()
+            ->with([
+                'event.webContents:id,business_id,event_id,title,header,text_1,text_2,text_3,slug',
+            ])
+            ->where('business_id', $business->id)
+            ->where('tourist_id', $tourist->id)
+            ->where('softdeleted', false)
+            ->where('attended', false)
+            ->whereHas('event', function ($query) use ($business, $activeThreshold) {
+                $query->where('business_id', $business->id)
+                    ->where('softdeleted', false)
+                    ->where('event_datetime', '>=', $activeThreshold);
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        $events = $registrations->map(function ($registration) {
+            $event = $registration->event;
+
+            if (! $event) {
+                return null;
+            }
+
+            $content = $event->webContents->first();
+            $basePath = ImagePathHelper::eventBase($event->business_id, $event->id);
+
+            return [
+                'registration_id' => (int) $registration->id,
+                'business_id' => (int) $event->business_id,
+                'event_id' => (int) $event->id,
+                'title' => $content?->title ?? $event->name,
+                'description' => $content?->text_1 ?? $content?->header,
+                'event_datetime' => $event->event_datetime,
+                'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
+                'attended' => (bool) $registration->attended,
+            ];
+        })->filter()->values();
+
+        return $this->success(
+            $events,
+            'Eventos inscritos del turista cargados exitosamente.'
+        );
     }
 
     //Determina si el perfil del turista está completamente llenado

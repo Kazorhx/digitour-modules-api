@@ -90,7 +90,8 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('tourists/{tourist}/point-movements', [TouristController::class, 'pointMovements']);
         Route::post('businesses/{business}/events/{event}/tourists/{tourist}/registrations',[RegistrationController::class, 'registerTouristToEvent'])->whereNumber('business')->whereNumber('event')->whereNumber('tourist');
         Route::get('tourists/{tourist}/registered-events', [TouristController::class, 'registeredEventCards']);
-
+        Route::get('businesses/{business}/tourists/{tourist}/registered-events',[TouristController::class, 'businessRegisteredEventCards'])->whereNumber('business')->whereNumber('tourist');
+        
         // ASSIGNMENT PRIVATE
         Route::post('businesses/{business}/tourists/{tourist}/assignments/consumption', [AssignmentController::class, 'assignConsumptionPoints']);
         Route::get('zone-admin/dashboard/point-assignments', [AssignmentController::class, 'zonePointAssignmentsTable']);
