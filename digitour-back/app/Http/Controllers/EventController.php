@@ -20,14 +20,15 @@ class EventController extends BaseApiController
     public function index(Business $business)
     {
         $events = Event::query()
-            ->select(['id', 'business_id', 'name', 'event_datetime'])
+            ->select('id', 'business_id', 'name', 'event_datetime', 'reward_points')
             ->where('business_id', $business->id)
             ->where('softdeleted', false)
             ->orderBy('event_datetime', 'asc')
             ->get();
 
         $webContents = WebContent::query()
-            ->select(['event_id', 'title', 'header'])
+            ->select('id', 'business_id', 'event_id', 'title', 'header')
+            ->where('business_id', $business->id)
             ->whereIn('event_id', $events->pluck('id'))
             ->get()
             ->keyBy('event_id');
@@ -36,13 +37,13 @@ class EventController extends BaseApiController
             $webContent = $webContents->get($event->id);
 
             return [
-                'id' => $event->id,
+                'id' => (int) $event->id,
+                'business_id' => (int) $event->business_id,
                 'title' => $webContent?->title ?? $event->name,
                 'header' => $webContent?->header,
-                'main_image_url' => ImageStorageService::getMainImageUrl(
-                    ImagePathHelper::eventBase($business->id, $event->id)
-                ),
+                'main_image_url' => ImageStorageService::getMainImageUrl(ImagePathHelper::eventBase($business->id, $event->id)),
                 'event_datetime' => $event->event_datetime,
+                'reward_points' => (int) $event->reward_points,
             ];
         })->values();
 
@@ -60,6 +61,7 @@ class EventController extends BaseApiController
                 'business_id' => $business->id,
                 'name' => $validated['title'],
                 'event_datetime' => $validated['event_datetime'],
+                'reward_points' => $validated['reward_points'],
                 'softdeleted' => false,
             ]);
 
@@ -122,6 +124,7 @@ class EventController extends BaseApiController
                 'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
                 'event_datetime' => $event->event_datetime,
+                'reward_points' => (int) $event->reward_points,
                 'organizers' => $this->formatOrganizers(
                     $webContent->organizers ?? [],
                     $webContent->organization_id ?? $business->organization_id
@@ -163,6 +166,7 @@ class EventController extends BaseApiController
                 ImagePathHelper::eventBase($business->id, $event->id)
             ),
             'event_datetime' => $event->event_datetime,
+            'reward_points' => (int) $event->reward_points,
             'organizers' => $this->formatOrganizers(
                 $webContent?->organizers ?? [],
                 $webContent?->organization_id ?? $business->organization_id
@@ -189,6 +193,7 @@ class EventController extends BaseApiController
             $event->fill(array_filter([
                 'name' => $validated['title'] ?? null,
                 'event_datetime' => $validated['event_datetime'] ?? null,
+                'reward_points' => $validated['reward_points'] ?? null,
             ], fn ($value) => ! is_null($value)));
 
             if ($event->isDirty()) {
@@ -225,7 +230,31 @@ class EventController extends BaseApiController
             }
 
             if (array_key_exists('organizers', $validated)) {
-                $webContent->organizers = $validated['organizers'] ?? [];
+                $organizers = collect([
+                    [
+                        'business_id' => (int) $business->id,
+                        'role' => 'main_organizer',
+                        'role_label' => 'Organizador principal',
+                    ],
+                ]);
+
+                $collaborators = collect($validated['organizers'] ?? [])
+                    ->filter(function ($organizer) use ($business) {
+                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
+                    })
+                    ->map(function ($organizer) {
+                        return [
+                            'business_id' => (int) $organizer['business_id'],
+                            'role' => 'collaborator',
+                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
+                        ];
+                    });
+
+                $webContent->organizers = $organizers
+                    ->merge($collaborators)
+                    ->unique('business_id')
+                    ->values()
+                    ->toArray();
             }
 
             $webContent->save();
@@ -233,7 +262,7 @@ class EventController extends BaseApiController
             DB::commit();
 
             return $this->success([
-                'id' => $event->id,
+                'id' => (int) $event->id,
                 'business_id' => (int) $event->business_id,
                 'title' => $webContent->title,
                 'header' => $webContent->header,
@@ -245,6 +274,7 @@ class EventController extends BaseApiController
                     ImagePathHelper::eventBase($business->id, $event->id)
                 ),
                 'event_datetime' => $event->event_datetime,
+                'reward_points' => (int) $event->reward_points,
                 'organizers' => $this->formatOrganizers(
                     $webContent->organizers ?? [],
                     $webContent->organization_id ?? $business->organization_id
@@ -461,6 +491,7 @@ class EventController extends BaseApiController
                 ImagePathHelper::eventBase($business->id, $event->id)
             ),
             'event_datetime' => $event->event_datetime,
+            'reward_points' => (int) $event->reward_points,
         ];
     }
 }

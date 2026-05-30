@@ -16,11 +16,13 @@ class Event extends Model
     protected $fillable = [
         'name',
         'event_datetime',
+        'reward_points',
         'business_id',
     ];
 
     protected $casts = [
     'id' => 'integer',
+    'reward_points' => 'integer',
     'business_id' => 'integer',
     'softdeleted' => 'boolean',
     'event_datetime' => 'datetime',

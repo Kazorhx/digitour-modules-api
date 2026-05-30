@@ -21,7 +21,10 @@ class UpdateEventRequest extends FormRequest
             'text_3' => ['sometimes', 'nullable', 'string'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:255'],
             'event_datetime' => ['sometimes', 'date'],
+            'reward_points' => ['sometimes', 'integer', 'min:0'],
             'organizers' => ['sometimes', 'array'],
+            'organizers.*.business_id' => ['required', 'integer', 'distinct', 'exists:businesses,id'],
+            'organizers.*.role_label' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

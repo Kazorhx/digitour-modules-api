@@ -21,9 +21,8 @@ class StoreEventRequest extends FormRequest
             'text_3' => ['nullable', 'string'],
             'slug' => ['nullable', 'string', 'max:255'],
             'event_datetime' => ['required', 'date'],
-
+            'reward_points' => ['required', 'integer', 'min:0'],
             'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-
             'organizers' => ['sometimes', 'array'],
             'organizers.*.business_id' => ['required', 'integer', 'distinct', 'exists:businesses,id'],
             'organizers.*.role_label' => ['nullable', 'string', 'max:100'],
