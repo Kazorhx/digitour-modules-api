@@ -6,6 +6,8 @@ use App\Models\Assignment;
 use App\Models\User;
 use App\Models\Tourist;
 use App\Models\Business;
+use App\Models\Event;
+use App\Models\Registration;
 use App\Support\ColumnMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,5 +133,101 @@ class AssignmentController extends BaseApiController
             'columns' => ColumnMap::translate('assignments', $columns),
             'rows' => $rows,
         ], 'Asignaciones de puntos cargadas exitosamente.');
+    }
+
+    // Asigna puntos por asistencia a evento.
+    // Requiere que el turista esté inscrito en el evento.
+    // Evita duplicar puntos si la asistencia ya fue registrada.
+    public function assignEventAttendancePoints(Business $business, Event $event, Tourist $tourist)
+    {
+        if ((bool) $business->softdeleted === true) {
+            return $this->error('Negocio no encontrado.', 404);
+        }
+
+        if ((int) $event->business_id !== (int) $business->id) {
+            return $this->error('No se encontró el evento asociado a este negocio.', 404);
+        }
+
+        if ((bool) $event->softdeleted === true) {
+            return $this->error('Evento no encontrado.', 404);
+        }
+
+        if ((bool) $tourist->softdeleted === true) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        if ((int) $event->reward_points <= 0) {
+            return $this->error('Este evento no tiene puntos configurados para asistencia.', 422);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($business, $event, $tourist) {
+                $registration = Registration::query()
+                    ->where('business_id', $business->id)
+                    ->where('event_id', $event->id)
+                    ->where('tourist_id', $tourist->id)
+                    ->where('softdeleted', false)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $registration) {
+                    return [
+                        'success' => false,
+                        'message' => 'El turista no está inscrito en este evento.',
+                        'code' => 404,
+                    ];
+                }
+
+                if ((bool) $registration->attended === true) {
+                    return [
+                        'success' => false,
+                        'message' => 'La asistencia de este turista ya fue registrada.',
+                        'code' => 422,
+                    ];
+                }
+
+                $points = (int) $event->reward_points;
+
+                $registration->update([
+                    'attended' => true,
+                ]);
+
+                $tourist->increment('points', $points);
+
+                $assignment = Assignment::create([
+                    'points' => $points,
+                    'source_amount' => null,
+                    'business_id' => $business->id,
+                    'tourist_id' => $tourist->id,
+                    'referrer_tourist_id' => null,
+                    'assignment_type_id' => 4,
+                ]);
+
+                return [
+                    'success' => true,
+                    'registration' => $registration->fresh(),
+                    'assignment' => $assignment,
+                    'tourist' => $tourist->fresh(),
+                    'points' => $points,
+                ];
+            });
+
+            if (! $result['success']) {
+                return $this->error($result['message'], $result['code']);
+            }
+
+            return $this->success([
+                'registration_id' => (int) $result['registration']->id,
+                'business_id' => (int) $business->id,
+                'event_id' => (int) $event->id,
+                'tourist_id' => (int) $tourist->id,
+                'attended' => (bool) $result['registration']->attended,
+                'points_assigned' => (int) $result['points'],
+                'tourist_current_points' => (int) $result['tourist']->points,
+                'assignment_id' => (int) $result['assignment']->id,
+            ], 'Puntos por asistencia a evento asignados exitosamente.', 201);
+        } catch (\Throwable $e) {
+            return $this->error('No se pudieron asignar los puntos por asistencia al evento.', 500);
+        }
     }
 }
