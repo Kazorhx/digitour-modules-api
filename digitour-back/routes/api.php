@@ -96,6 +96,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('businesses/{business}/tourists/{tourist}/assignments/consumption', [AssignmentController::class, 'assignConsumptionPoints']);
         Route::get('zone-admin/dashboard/point-assignments', [AssignmentController::class, 'zonePointAssignmentsTable']);
         Route::post('businesses/{business}/events/{event}/tourists/{tourist}/assignments/event-attendance',[AssignmentController::class, 'assignEventAttendancePoints'])->whereNumber('business')->whereNumber('event')->whereNumber('tourist');
+        Route::post('businesses/{business}/tourists/{tourist}/assignments/referral-sent', [AssignmentController::class, 'assignReferralSentPoints'])->whereNumber('business')->whereNumber('tourist');
         
         // USERS PRIVATE
         Route::get('users', [UserController::class, 'index']);

@@ -230,4 +230,53 @@ class AssignmentController extends BaseApiController
             return $this->error('No se pudieron asignar los puntos por asistencia al evento.', 500);
         }
     }
+
+    // Asigna puntos por referido enviado.
+    // El turista recibido es quien recibe los puntos porque su código/QR fue presentado.
+    public function assignReferralSentPoints(Business $business, Tourist $tourist)
+    {
+        if ((bool) $business->softdeleted === true) {
+            return $this->error('Negocio no encontrado.', 404);
+        }
+
+        if ((bool) $tourist->softdeleted === true) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        $points = (int) config('points.referral_sent', 20);
+
+        if ($points <= 0) {
+            return $this->error('No hay puntos configurados para referido enviado.', 422);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($business, $tourist, $points) {
+                $tourist->increment('points', $points);
+
+                $assignment = Assignment::create([
+                    'points' => $points,
+                    'source_amount' => null,
+                    'business_id' => $business->id,
+                    'tourist_id' => $tourist->id,
+                    'referrer_tourist_id' => null,
+                    'assignment_type_id' => 1,
+                ]);
+
+                return [
+                    'assignment' => $assignment,
+                    'tourist' => $tourist->fresh(),
+                ];
+            });
+
+            return $this->success([
+                'business_id' => (int) $business->id,
+                'tourist_id' => (int) $tourist->id,
+                'points_assigned' => $points,
+                'tourist_current_points' => (int) $result['tourist']->points,
+                'assignment_id' => (int) $result['assignment']->id,
+            ], 'Puntos por referido enviado asignados exitosamente.', 201);
+        } catch (\Throwable $e) {
+            return $this->error('No se pudieron asignar los puntos por referido enviado.', 500);
+        }
+    }
 }
