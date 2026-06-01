@@ -17,6 +17,7 @@ use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\CommuneController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\StatusController;
+use App\Http\Controllers\DiscountRedemptionHistoryController;
 
 Route::prefix(config('api.version'))->group(function () {
 
@@ -155,6 +156,9 @@ Route::prefix(config('api.version'))->group(function () {
         Route::post('businesses/{business}/services/{serviceId}/main-image', [ServiceController::class, 'updateMainImage']);
         Route::delete('businesses/{business}/services/{serviceId}', [ServiceController::class, 'destroy']);
         Route::post('businesses/{business}/services/{serviceId}/restore', [ServiceController::class, 'restore']);
+
+        // CANJE DE PROMOCION PRIVATE
+        Route::post('businesses/{business}/promotions/{promotionId}/tourists/{tourist}/redeem', [DiscountRedemptionHistoryController::class, 'redeemPromotion'])->whereNumber('business')->whereNumber('promotionId')->whereNumber('tourist');
         
         // WEB CONTENT PRIVATE
         Route::post('web-contents', [WebContentController::class, 'store']);
