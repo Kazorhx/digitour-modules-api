@@ -127,9 +127,9 @@ class OrganizationController extends BaseApiController
 
     public function updatePresentation(Request $request, Organization $organization)
     {
-        $request->validate([
-            'title' => 'sometimes|string|max:255',
-            'description' => 'sometimes|string',
+        $validated = $request->validate([
+            'title' => 'sometimes|nullable|string|max:255',
+            'description' => 'sometimes|nullable|string',
         ]);
 
         $webContent = WebContent::where('organization_id', $organization->id)
@@ -142,15 +142,18 @@ class OrganizationController extends BaseApiController
 
         $data = [];
 
-        if ($request->has('title')) {
-            $data['title'] = $request->title;
+        if (array_key_exists('title', $validated)) {
+            $data['title'] = $validated['title'];
         }
 
-        if ($request->has('description')) {
-            $data['text_1'] = $request->description;
+        if (array_key_exists('description', $validated)) {
+            $data['text_1'] = $validated['description'];
         }
 
-        $webContent->update($data);
+        if (! empty($data)) {
+            $webContent->update($data);
+            $webContent->refresh();
+        }
 
         return $this->success([
             'title' => $webContent->title,
