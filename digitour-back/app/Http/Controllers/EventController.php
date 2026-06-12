@@ -123,7 +123,7 @@ class EventController extends BaseApiController
                 'business_id' => $business->id,
                 'event_id' => $event->id,
                 'title' => $validated['title'],
-                'header' => $validated['header'],
+                'header' => $validated['header'] ?? null,
                 'text_1' => $validated['text_1'] ?? null,
                 'text_2' => $validated['text_2'] ?? null,
                 'text_3' => $validated['text_3'] ?? null,
