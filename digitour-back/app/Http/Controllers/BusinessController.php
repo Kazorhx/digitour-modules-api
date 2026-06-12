@@ -136,7 +136,7 @@ class BusinessController extends BaseApiController
 
     public function updatePublicProfile(Request $request, Business $business)
     {
-        $request->validate([
+        $validated = $request->validate([
             'category_id' => 'sometimes|nullable|integer|exists:business_categories,id',
 
             'title' => 'sometimes|required|string|max:255',
@@ -151,8 +151,8 @@ class BusinessController extends BaseApiController
         DB::beginTransaction();
 
         try {
-            if ($request->has('category_id')) {
-                $business->category_id = $request->category_id;
+            if (array_key_exists('category_id', $validated)) {
+                $business->category_id = $validated['category_id'];
                 $business->save();
             }
 
@@ -183,18 +183,22 @@ class BusinessController extends BaseApiController
             ];
 
             foreach ($fields as $field) {
-                if ($request->has($field)) {
-                    $profile->{$field} = $request->{$field};
+                if (array_key_exists($field, $validated)) {
+                    $profile->{$field} = $validated[$field];
                 }
             }
 
-            $profile->save();
+            if ($profile->isDirty()) {
+                $profile->save();
+            }
 
             DB::commit();
 
             $business->load([
                 'category:id,name',
             ]);
+
+            $profile->refresh();
 
             return $this->success([
                 'id' => (int) $business->id,
