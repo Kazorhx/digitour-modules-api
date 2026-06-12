@@ -20,7 +20,7 @@ class PromotionController extends BaseApiController
         $rows = [];
 
         foreach ($promotions as $promotion) {
-            if ((bool) ($promotion['softdeleted'] ?? false)) {
+            if (! $this->promotionIsActive($promotion)) {
                 continue;
             }
 
@@ -378,6 +378,15 @@ class PromotionController extends BaseApiController
         ];
 
         return array_filter($data, fn ($value) => ! is_null($value) && $value !== '');
+    }
+
+    private function promotionIsActive(array $promotion): bool
+    {
+        $softdeleted = (bool) ($promotion['softdeleted'] ?? false);
+        $isUnlimited = (bool) ($promotion['is_unlimited'] ?? false);
+        $availablePromotions = (int) ($promotion['available_promotions'] ?? 0);
+
+        return ! $softdeleted && ($isUnlimited || $availablePromotions > 0);
     }
 
     private function formatPromotionForRedemption(Business $business, array $promotion): array
