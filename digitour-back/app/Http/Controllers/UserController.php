@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Http\Requests\UpdateBusinessAdminRequest;
 use App\Models\User;
 use App\Models\Business;
 use App\Models\Tourist;
@@ -98,27 +99,17 @@ class UserController extends BaseApiController
         ], 'Administrador de negocio cargado exitosamente.');
     }
 
-    public function updateBusinessAdmin(Request $request, User $user)
+    public function updateBusinessAdmin(UpdateBusinessAdminRequest $request, User $user)
     {
         if ($user->role_id !== 2 || $user->softdeleted) {
             return $this->error('Administrador de negocio no encontrado.', 404);
         }
 
-        $validated = $request->validate([
-            'name' => ['sometimes', 'string', 'max:255'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'email' => [
-                'sometimes',
-                'email',
-                'max:255',
-                Rule::unique('digitour_db.users', 'email')->ignore($user->id),
-            ],
-            'status_id' => [
-                'sometimes',
-                'integer',
-                Rule::exists('digitour_db.statuses', 'id'),
-            ],
-        ]);
+        $validated = $request->validated();
+
+        if (array_key_exists('status_id', $validated) && ! $user->business) {
+            return $this->error('El administrador no tiene un negocio asociado.', 422);
+        }
 
         DB::connection('digitour_db')->transaction(function () use ($validated, $user) {
             $userData = collect($validated)
@@ -130,13 +121,7 @@ class UserController extends BaseApiController
             }
 
             if (array_key_exists('status_id', $validated)) {
-                $business = $user->business;
-
-                if (! $business) {
-                    abort(422, 'El administrador no tiene un negocio asociado.');
-                }
-
-                $business->update([
+                $user->business->update([
                     'status_id' => $validated['status_id'],
                 ]);
             }
@@ -148,18 +133,18 @@ class UserController extends BaseApiController
         ]);
 
         return $this->success([
-            'id' => $user->id,
-            'role_id' => $user->role_id,
+            'id' => (int) $user->id,
+            'role_id' => (int) $user->role_id,
             'name' => $user->name,
             'phone' => $user->phone,
             'email' => $user->email,
 
             'business' => $user->business ? [
-                'id' => $user->business->id,
-                'organization_id' => $user->business->organization_id,
-                'category_id' => $user->business->category_id,
+                'id' => (int) $user->business->id,
+                'organization_id' => (int) $user->business->organization_id,
+                'category_id' => $user->business->category_id ? (int) $user->business->category_id : null,
                 'category_name' => $user->business->category?->name,
-                'status_id' => $user->business->status_id,
+                'status_id' => $user->business->status_id ? (int) $user->business->status_id : null,
                 'status_name' => $user->business->status?->name ?? 'Sin estado',
             ] : null,
         ], 'Administrador de negocio actualizado exitosamente.');

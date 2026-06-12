@@ -40,8 +40,10 @@ class TouristController extends BaseApiController
 
     public function update(UpdateTouristRequest $request, Tourist $tourist)
     {
-        $tourist = DB::transaction(function () use ($request, $tourist) {
-            $tourist->update($request->validated());
+        $validated = $request->validated();
+
+        $tourist = DB::transaction(function () use ($validated, $tourist) {
+            $tourist->update($validated);
 
             $tourist->refresh();
 
