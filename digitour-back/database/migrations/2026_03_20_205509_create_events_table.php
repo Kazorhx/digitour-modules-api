@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('name');
             $table->dateTime('event_datetime');
             $table->integer('reward_points')->default(0);
+            $table->integer('capacity')->nullable();
             $table->unsignedBigInteger('business_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();

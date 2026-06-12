@@ -17,12 +17,14 @@ class Event extends Model
         'name',
         'event_datetime',
         'reward_points',
+        'capacity',
         'business_id',
     ];
 
     protected $casts = [
     'id' => 'integer',
     'reward_points' => 'integer',
+    'capacity' => 'integer',
     'business_id' => 'integer',
     'softdeleted' => 'boolean',
     'event_datetime' => 'datetime',

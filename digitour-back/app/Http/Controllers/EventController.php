@@ -41,7 +41,7 @@ class EventController extends BaseApiController
         }
 
         $events = Event::query()
-            ->select('id', 'business_id', 'name', 'event_datetime', 'reward_points')
+            ->select('id', 'business_id', 'name', 'event_datetime', 'reward_points', 'capacity')
             ->whereIn('id', $eventIds)
             ->where('softdeleted', false)
             ->where('event_datetime', '>=', $today)
@@ -68,6 +68,8 @@ class EventController extends BaseApiController
                 ),
                 'event_datetime' => $event->event_datetime,
                 'reward_points' => (int) $event->reward_points,
+                'capacity' => is_null($event->capacity) ? null : (int) $event->capacity,
+                'is_unlimited_capacity' => is_null($event->capacity),
             ];
         })->values();
 
@@ -86,6 +88,7 @@ class EventController extends BaseApiController
                 'name' => $validated['title'],
                 'event_datetime' => $validated['event_datetime'],
                 'reward_points' => $validated['reward_points'],
+                'capacity' => $validated['capacity'] ?? null,
                 'softdeleted' => false,
             ]);
 
@@ -138,7 +141,7 @@ class EventController extends BaseApiController
             DB::commit();
 
             return $this->success([
-                'id' => $event->id,
+                'id' => (int) $event->id,
                 'business_id' => (int) $event->business_id,
                 'title' => $webContent->title,
                 'header' => $webContent->header,
@@ -149,6 +152,8 @@ class EventController extends BaseApiController
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
                 'event_datetime' => $event->event_datetime,
                 'reward_points' => (int) $event->reward_points,
+                'capacity' => is_null($event->capacity) ? null : (int) $event->capacity,
+                'is_unlimited_capacity' => is_null($event->capacity),
                 'organizers' => $this->formatOrganizers(
                     $webContent->organizers ?? [],
                     $webContent->organization_id ?? $business->organization_id
@@ -178,7 +183,7 @@ class EventController extends BaseApiController
             ->first();
 
         return $this->success([
-            'id' => $event->id,
+            'id' => (int) $event->id,
             'business_id' => (int) $event->business_id,
             'title' => $webContent?->title ?? $event->name,
             'header' => $webContent?->header,
@@ -187,10 +192,12 @@ class EventController extends BaseApiController
             'text_3' => $webContent?->text_3,
             'slug' => $webContent?->slug,
             'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::eventBase($business->id, $event->id)
+                ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
             ),
             'event_datetime' => $event->event_datetime,
             'reward_points' => (int) $event->reward_points,
+            'capacity' => is_null($event->capacity) ? null : (int) $event->capacity,
+            'is_unlimited_capacity' => is_null($event->capacity),
             'organizers' => $this->formatOrganizers(
                 $webContent?->organizers ?? [],
                 $webContent?->organization_id ?? $business->organization_id
@@ -214,11 +221,25 @@ class EventController extends BaseApiController
         DB::beginTransaction();
 
         try {
-            $event->fill(array_filter([
-                'name' => $validated['title'] ?? null,
-                'event_datetime' => $validated['event_datetime'] ?? null,
-                'reward_points' => $validated['reward_points'] ?? null,
-            ], fn ($value) => ! is_null($value)));
+            $eventData = [];
+
+            if (array_key_exists('title', $validated)) {
+                $eventData['name'] = $validated['title'];
+            }
+
+            if (array_key_exists('event_datetime', $validated)) {
+                $eventData['event_datetime'] = $validated['event_datetime'];
+            }
+
+            if (array_key_exists('reward_points', $validated)) {
+                $eventData['reward_points'] = $validated['reward_points'];
+            }
+
+            if (array_key_exists('capacity', $validated)) {
+                $eventData['capacity'] = $validated['capacity'];
+            }
+
+            $event->fill($eventData);
 
             if ($event->isDirty()) {
                 $event->save();
@@ -295,10 +316,12 @@ class EventController extends BaseApiController
                 'text_3' => $webContent->text_3,
                 'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
-                    ImagePathHelper::eventBase($business->id, $event->id)
+                    ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
                 ),
                 'event_datetime' => $event->event_datetime,
                 'reward_points' => (int) $event->reward_points,
+                'capacity' => is_null($event->capacity) ? null : (int) $event->capacity,
+                'is_unlimited_capacity' => is_null($event->capacity),
                 'organizers' => $this->formatOrganizers(
                     $webContent->organizers ?? [],
                     $webContent->organization_id ?? $business->organization_id
@@ -425,6 +448,10 @@ class EventController extends BaseApiController
             ->whereIn('id', $eventIds)
             ->where('softdeleted', false)
             ->where('event_datetime', '>=', $today)
+            ->where(function ($query) {
+                $query->whereNull('capacity')
+                    ->orWhere('capacity', '>', 0);
+            })
             ->orderBy('event_datetime', 'asc')
             ->get();
 
@@ -533,6 +560,8 @@ class EventController extends BaseApiController
             ),
             'event_datetime' => $event->event_datetime,
             'reward_points' => (int) $event->reward_points,
+            'capacity' => is_null($event->capacity) ? null : (int) $event->capacity,
+            'is_unlimited_capacity' => is_null($event->capacity),
         ];
     }
 }
