@@ -16,9 +16,18 @@ class HomeItemsHelper
     public static function getItems(Organization $organization): array
     {
         return [
-            'events' => self::completeTwoItems(self::events($organization)),
-            'packs' => self::completeTwoItems(self::packs($organization)),
-            'promotions' => self::completeTwoItems(self::promotions($organization)),
+            'events' => self::completeTwoItems(
+                self::events($organization),
+                self::fallbackEvent()
+            ),
+            'packs' => self::completeTwoItems(
+                self::packs($organization),
+                self::fallbackPack()
+            ),
+            'promotions' => self::completeTwoItems(
+                self::promotions($organization),
+                self::fallbackPromotion()
+            ),
         ];
     }
 
@@ -45,6 +54,7 @@ class HomeItemsHelper
                     'image_url' => ImageStorageService::getMainImageUrl(
                         ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
                     ),
+                    'is_placeholder' => false,
                 ];
             })
             ->values();
@@ -72,6 +82,7 @@ class HomeItemsHelper
                     'image_url' => ImageStorageService::getMainImageUrl(
                         ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id)
                     ),
+                    'is_placeholder' => false,
                 ];
             })
             ->values();
@@ -102,6 +113,7 @@ class HomeItemsHelper
                             'image_url' => ImageStorageService::getMainImageUrl(
                                 ImagePathHelper::promotionBase($businessId, $promotionId)
                             ),
+                            'is_placeholder' => false,
                         ];
                     });
             })
@@ -119,9 +131,16 @@ class HomeItemsHelper
         return ! $softdeleted && ($isUnlimited || $availablePromotions > 0);
     }
 
-    private static function completeTwoItems(Collection $items): array
+    private static function completeTwoItems(Collection $items, array $fallbackItem): array
     {
         $items = $items->values();
+
+        if ($items->isEmpty()) {
+            return [
+                $fallbackItem,
+                $fallbackItem,
+            ];
+        }
 
         if ($items->count() === 1) {
             return [
@@ -131,6 +150,48 @@ class HomeItemsHelper
         }
 
         return $items->take(2)->values()->toArray();
+    }
+
+    private static function fallbackEvent(): array
+    {
+        return [
+            'id' => null,
+            'business_id' => null,
+            'type' => 'event',
+            'label' => null,
+            'title' => null,
+            'description' => null,
+            'image_url' => asset('storage/home-placeholders/events.png') . '?v=2',
+            'is_placeholder' => true,
+        ];
+    }
+
+    private static function fallbackPack(): array
+    {
+        return [
+            'id' => null,
+            'business_id' => null,
+            'type' => 'pack',
+            'label' => null,
+            'title' => null,
+            'description' => null,
+            'image_url' => asset('storage/home-placeholders/packs.png') . '?v=2',
+            'is_placeholder' => true,
+        ];
+    }
+
+    private static function fallbackPromotion(): array
+    {
+        return [
+            'id' => null,
+            'business_id' => null,
+            'type' => 'promotion',
+            'label' => null,
+            'title' => null,
+            'description' => null,
+            'image_url' => asset('storage/home-placeholders/promotions.png') . '?v=2',
+            'is_placeholder' => true,
+        ];
     }
 
     private static function activeBusinessByOrganization($query, Organization $organization): void
