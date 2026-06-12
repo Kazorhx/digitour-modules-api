@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreBusinessRequest;
 use App\Http\Requests\UpdateBusinessRequest;
+use App\Http\Requests\UpdatePublicProfileRequest;
 use App\Services\ImageStorageService;
 use App\Support\ImagePathHelper;
 use App\Models\Business;
@@ -76,9 +77,9 @@ class BusinessController extends BaseApiController
                 'header' => $profile?->header,
                 'text_1' => $profile?->text_1,
                 'text_2' => $profile?->text_2,
-                'text_3' => $profile?->text_3,
-                'contact_details' => $profile?->contact_details,
-                'social_media' => $profile?->social_media,
+                'text_3' => $this->decodeProfileField($profile?->text_3),
+                'contact_details' => $this->decodeProfileField($profile?->contact_details),
+                'social_media' => $this->decodeProfileField($profile?->social_media),
                 'header_image_url' => $headerImageUrl,
                 'gallery_images' => $galleryImages,
                 'slug' => $profile?->slug,
@@ -134,19 +135,9 @@ class BusinessController extends BaseApiController
         );
     }
 
-    public function updatePublicProfile(Request $request, Business $business)
+    public function updatePublicProfile(UpdatePublicProfileRequest $request, Business $business)
     {
-        $validated = $request->validate([
-            'category_id' => 'sometimes|nullable|integer|exists:business_categories,id',
-
-            'title' => 'sometimes|required|string|max:255',
-            'header' => 'sometimes|nullable|string|max:255',
-            'text_1' => 'sometimes|nullable|string',
-            'text_2' => 'sometimes|nullable|string',
-            'text_3' => 'sometimes|nullable|string',
-            'contact_details' => 'sometimes|nullable|string',
-            'social_media' => 'sometimes|nullable|string',
-        ]);
+        $validated = $request->validated();
 
         DB::beginTransaction();
 
@@ -172,20 +163,51 @@ class BusinessController extends BaseApiController
                 ]
             );
 
-            $fields = [
+            $plainFields = [
                 'title',
                 'header',
                 'text_1',
                 'text_2',
-                'text_3',
-                'contact_details',
-                'social_media',
             ];
 
-            foreach ($fields as $field) {
+            foreach ($plainFields as $field) {
                 if (array_key_exists($field, $validated)) {
                     $profile->{$field} = $validated[$field];
                 }
+            }
+
+            if (array_key_exists('text_3', $validated)) {
+                $profile->text_3 = $this->mergeProfileField(
+                    $profile->text_3,
+                    $validated['text_3'],
+                    [
+                        'geolocation_reference',
+                        'opening_hours',
+                        'physical_address',
+                    ]
+                );
+            }
+
+            if (array_key_exists('contact_details', $validated)) {
+                $profile->contact_details = $this->mergeProfileField(
+                    $profile->contact_details,
+                    $validated['contact_details'],
+                    [
+                        'phone',
+                        'email',
+                    ]
+                );
+            }
+
+            if (array_key_exists('social_media', $validated)) {
+                $profile->social_media = $this->mergeProfileField(
+                    $profile->social_media,
+                    $validated['social_media'],
+                    [
+                        'instagram',
+                        'facebook',
+                    ]
+                );
             }
 
             if ($profile->isDirty()) {
@@ -209,9 +231,9 @@ class BusinessController extends BaseApiController
                     'header' => $profile->header,
                     'text_1' => $profile->text_1,
                     'text_2' => $profile->text_2,
-                    'text_3' => $profile->text_3,
-                    'contact_details' => $profile->contact_details,
-                    'social_media' => $profile->social_media,
+                    'text_3' => $this->decodeProfileField($profile->text_3),
+                    'contact_details' => $this->decodeProfileField($profile->contact_details),
+                    'social_media' => $this->decodeProfileField($profile->social_media),
                     'slug' => $profile->slug,
                 ],
             ], 'Perfil público del negocio actualizado exitosamente.');
@@ -304,5 +326,64 @@ class BusinessController extends BaseApiController
             'header_image_url' => ImageStorageService::getMainImageUrl($headerBasePath),
             'gallery_images' => $galleryImages,
         ], 'Imagen de galería eliminada exitosamente.');
+    }
+
+    //METODOS PRIVADOS PARA AYUDAR CON LA CODIFICACION Y DECODIFICACION
+    private function decodeProfileField(mixed $value): mixed
+    {
+        if (is_null($value)) {
+            return null;
+        }
+
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $decoded = json_decode($value, true);
+
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return $value;
+        }
+
+        return $decoded;
+    }
+
+    private function mergeProfileField(
+        mixed $currentValue,
+        ?array $newValue,
+        array $allowedKeys
+    ): ?string {
+        if (is_null($newValue)) {
+            return null;
+        }
+
+        $current = $this->decodeProfileField($currentValue);
+
+        if (! is_array($current)) {
+            $current = [];
+        }
+
+        foreach ($newValue as $key => $value) {
+            if (! in_array($key, $allowedKeys, true)) {
+                continue;
+            }
+
+            if (is_null($value)) {
+                unset($current[$key]);
+                continue;
+            }
+
+            $current[$key] = $value;
+        }
+
+        if (empty($current)) {
+            return null;
+        }
+
+        return json_encode($current, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }
