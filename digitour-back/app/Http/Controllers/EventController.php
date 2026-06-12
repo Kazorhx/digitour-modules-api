@@ -14,26 +14,48 @@ use App\Support\ColumnMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Carbon\Carbon;
 
 class EventController extends BaseApiController
 {
     public function index(Business $business)
     {
+        $today = Carbon::now('America/Santiago')->startOfDay();
+
+        $eventIds = Event::query()
+            ->where('business_id', $business->id)
+            ->pluck('id')
+            ->merge(
+                WebContent::query()
+                    ->where('softdeleted', false)
+                    ->whereNotNull('event_id')
+                    ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+                    ->pluck('event_id')
+            )
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($eventIds->isEmpty()) {
+            return $this->success([], 'Listado de eventos.');
+        }
+
         $events = Event::query()
             ->select('id', 'business_id', 'name', 'event_datetime', 'reward_points')
-            ->where('business_id', $business->id)
+            ->whereIn('id', $eventIds)
             ->where('softdeleted', false)
+            ->where('event_datetime', '>=', $today)
             ->orderBy('event_datetime', 'asc')
             ->get();
 
         $webContents = WebContent::query()
             ->select('id', 'business_id', 'event_id', 'title', 'header')
-            ->where('business_id', $business->id)
+            ->where('softdeleted', false)
             ->whereIn('event_id', $events->pluck('id'))
             ->get()
             ->keyBy('event_id');
 
-        $rows = $events->map(function ($event) use ($business, $webContents) {
+        $rows = $events->map(function ($event) use ($webContents) {
             $webContent = $webContents->get($event->id);
 
             return [
@@ -41,7 +63,9 @@ class EventController extends BaseApiController
                 'business_id' => (int) $event->business_id,
                 'title' => $webContent?->title ?? $event->name,
                 'header' => $webContent?->header,
-                'main_image_url' => ImageStorageService::getMainImageUrl(ImagePathHelper::eventBase($business->id, $event->id)),
+                'main_image_url' => ImageStorageService::getMainImageUrl(
+                    ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
+                ),
                 'event_datetime' => $event->event_datetime,
                 'reward_points' => (int) $event->reward_points,
             ];
