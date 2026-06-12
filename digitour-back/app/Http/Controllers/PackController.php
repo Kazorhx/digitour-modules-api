@@ -17,28 +17,48 @@ class PackController extends BaseApiController
 {
     public function index(Business $business)
     {
+        $packIds = Pack::query()
+            ->where('business_id', $business->id)
+            ->pluck('id')
+            ->merge(
+                WebContent::query()
+                    ->where('softdeleted', false)
+                    ->whereNotNull('pack_id')
+                    ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+                    ->pluck('pack_id')
+            )
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($packIds->isEmpty()) {
+            return $this->success([], 'Listado de packs cargado exitosamente.');
+        }
+
         $packs = Pack::query()
             ->select(['id', 'business_id', 'name'])
-            ->where('business_id', $business->id)
+            ->whereIn('id', $packIds)
             ->where('softdeleted', false)
             ->orderBy('id', 'desc')
             ->get();
 
         $webContents = WebContent::query()
             ->select(['pack_id', 'title', 'header'])
+            ->where('softdeleted', false)
             ->whereIn('pack_id', $packs->pluck('id'))
             ->get()
             ->keyBy('pack_id');
 
-        $rows = $packs->map(function ($pack) use ($business, $webContents) {
+        $rows = $packs->map(function ($pack) use ($webContents) {
             $webContent = $webContents->get($pack->id);
 
             return [
-                'id' => $pack->id,
+                'id' => (int) $pack->id,
+                'business_id' => (int) $pack->business_id,
                 'title' => $webContent?->title ?? $pack->name,
                 'header' => $webContent?->header,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
-                    ImagePathHelper::packBase($business->id, $pack->id)
+                    ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id)
                 ),
             ];
         })->values();
