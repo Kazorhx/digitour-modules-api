@@ -277,23 +277,7 @@ class PromotionController extends BaseApiController
         $promotions = $webContent->promotions ?? [];
 
         $availablePromotions = collect($promotions)
-            ->filter(function ($promotion) {
-                $isSoftdeleted = filter_var(
-                    $promotion['softdeleted'] ?? false,
-                    FILTER_VALIDATE_BOOLEAN
-                );
-
-                $isUnlimited = filter_var(
-                    $promotion['is_unlimited'] ?? false,
-                    FILTER_VALIDATE_BOOLEAN
-                );
-
-                $availablePromotions = (int) ($promotion['available_promotions'] ?? 0);
-
-                return ! $isSoftdeleted && (
-                    $isUnlimited || $availablePromotions > 0
-                );
-            })
+            ->filter(fn ($promotion) => $this->promotionIsActive($promotion))
             ->map(function ($promotion) use ($business) {
                 return $this->formatPromotionForRedemption($business, $promotion);
             })
