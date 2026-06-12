@@ -36,6 +36,7 @@ class HomeItemsHelper
 
                 return [
                     'id' => (int) $event->id,
+                    'business_id' => (int) $event->business_id,
                     'type' => 'event',
                     'label' => 'Eventos',
                     'title' => $content?->title ?? $event->name,
@@ -62,6 +63,7 @@ class HomeItemsHelper
 
                 return [
                     'id' => (int) $pack->id,
+                    'business_id' => (int) $pack->business_id,
                     'type' => 'pack',
                     'label' => 'Panoramas',
                     'title' => $content?->title ?? $pack->name,
@@ -90,6 +92,7 @@ class HomeItemsHelper
 
                         return [
                             'id' => $promotionId,
+                            'business_id' => $businessId,
                             'type' => 'promotion',
                             'label' => 'Promociones',
                             'title' => $promotion['title'] ?? null,
