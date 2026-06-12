@@ -398,22 +398,39 @@ class EventController extends BaseApiController
 
     public function availableEventsForRegistration(Business $business)
     {
-        $todayMinusOneDay = now('America/Santiago')
-            ->subDay()
-            ->toDateString();
+        $today = now('America/Santiago')->startOfDay();
+
+        $eventIds = Event::query()
+            ->where('business_id', $business->id)
+            ->pluck('id')
+            ->merge(
+                WebContent::query()
+                    ->where('softdeleted', false)
+                    ->whereNotNull('event_id')
+                    ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+                    ->pluck('event_id')
+            )
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($eventIds->isEmpty()) {
+            return $this->success(
+                [],
+                'Eventos disponibles para inscripción cargados exitosamente.'
+            );
+        }
 
         $events = Event::query()
-            ->where('business_id', $business->id)
+            ->whereIn('id', $eventIds)
             ->where('softdeleted', false)
-            ->whereDate('event_datetime', '>=', $todayMinusOneDay)
+            ->where('event_datetime', '>=', $today)
             ->orderBy('event_datetime', 'asc')
             ->get();
 
-        $eventIds = $events->pluck('id');
-
         $webContents = WebContent::query()
-            ->where('business_id', $business->id)
-            ->whereIn('event_id', $eventIds)
+            ->where('softdeleted', false)
+            ->whereIn('event_id', $events->pluck('id'))
             ->get()
             ->keyBy('event_id');
 
@@ -512,7 +529,7 @@ class EventController extends BaseApiController
             'text_3' => $webContent?->text_3,
             'slug' => $webContent?->slug,
             'main_image_url' => ImageStorageService::getMainImageUrl(
-                ImagePathHelper::eventBase($business->id, $event->id)
+                ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
             ),
             'event_datetime' => $event->event_datetime,
             'reward_points' => (int) $event->reward_points,
