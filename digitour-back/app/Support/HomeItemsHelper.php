@@ -8,6 +8,7 @@ use App\Models\Pack;
 use App\Models\WebContent;
 use App\Services\ImageStorageService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
 class HomeItemsHelper
@@ -26,7 +27,7 @@ class HomeItemsHelper
         return Event::query()
             ->with('webContents')
             ->where('softdeleted', false)
-            ->where('event_datetime', '>=', Carbon::now('America/Santiago'))
+            ->where('event_datetime', '>=', Carbon::now('America/Santiago')->startOfDay())
             ->whereHas('business', fn ($query) => self::activeBusinessByOrganization($query, $organization))
             ->inRandomOrder()
             ->limit(2)
@@ -81,6 +82,7 @@ class HomeItemsHelper
         return WebContent::query()
             ->whereNotNull('business_id')
             ->whereNotNull('promotions')
+            ->whereColumn('slug', DB::raw("CONCAT('business-', business_id, '-promotions')"))
             ->whereHas('business', fn ($query) => self::activeBusinessByOrganization($query, $organization))
             ->get()
             ->flatMap(function ($content) {
