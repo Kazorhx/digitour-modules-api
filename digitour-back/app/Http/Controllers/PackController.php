@@ -110,7 +110,7 @@ class PackController extends BaseApiController
                 'business_id' => $business->id,
                 'pack_id' => $pack->id,
                 'title' => $validated['title'],
-                'header' => $validated['header'],
+                'header' => $validated['header'] ?? null,
                 'text_1' => $validated['text_1'] ?? null,
                 'text_2' => $validated['text_2'] ?? null,
                 'text_3' => $validated['text_3'] ?? null,
@@ -238,7 +238,31 @@ class PackController extends BaseApiController
             }
 
             if (array_key_exists('organizers', $validated)) {
-                $webContent->organizers = $validated['organizers'] ?? [];
+                $organizers = collect([
+                    [
+                        'business_id' => (int) $business->id,
+                        'role' => 'main_organizer',
+                        'role_label' => 'Organizador principal',
+                    ],
+                ]);
+
+                $collaborators = collect($validated['organizers'] ?? [])
+                    ->filter(function ($organizer) use ($business) {
+                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
+                    })
+                    ->map(function ($organizer) {
+                        return [
+                            'business_id' => (int) $organizer['business_id'],
+                            'role' => 'collaborator',
+                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
+                        ];
+                    });
+
+                $webContent->organizers = $organizers
+                    ->merge($collaborators)
+                    ->unique('business_id')
+                    ->values()
+                    ->toArray();
             }
 
             $webContent->save();

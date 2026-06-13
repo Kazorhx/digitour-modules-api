@@ -6,30 +6,58 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StorePackRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'header' => ['required', 'string', 'max:255'],
+            'header' => ['sometimes', 'nullable', 'string', 'max:255'],
             'text_1' => ['nullable', 'string'],
             'text_2' => ['nullable', 'string'],
             'text_3' => ['nullable', 'string'],
             'slug' => ['nullable', 'string', 'max:255'],
             'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'organizers' => ['sometimes', 'array'],
+            'organizers.*.business_id' => ['required', 'integer', 'distinct', 'exists:businesses,id'],
+            'organizers.*.role_label' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'El título del pack es obligatorio.',
+            'title.string' => 'El título del pack debe ser un texto válido.',
+            'title.max' => 'El título del pack no puede superar los 255 caracteres.',
+
+            'header.string' => 'El encabezado del pack debe ser un texto válido.',
+            'header.max' => 'El encabezado del pack no puede superar los 255 caracteres.',
+
+            'text_1.string' => 'El texto 1 del pack debe ser un texto válido.',
+            'text_2.string' => 'El texto 2 del pack debe ser un texto válido.',
+            'text_3.string' => 'El texto 3 del pack debe ser un texto válido.',
+
+            'slug.string' => 'El slug del pack debe ser un texto válido.',
+            'slug.max' => 'El slug del pack no puede superar los 255 caracteres.',
+
+            'main_image.required' => 'La imagen principal del pack es obligatoria.',
+            'main_image.image' => 'El archivo debe ser una imagen válida.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png o webp.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
+
+            'organizers.array' => 'Los organizadores del pack deben enviarse como una lista.',
+
+            'organizers.*.business_id.required' => 'Cada organizador debe tener un negocio asociado.',
+            'organizers.*.business_id.integer' => 'El negocio del organizador debe ser un ID válido.',
+            'organizers.*.business_id.distinct' => 'No se puede repetir el mismo negocio como organizador.',
+            'organizers.*.business_id.exists' => 'Uno de los negocios organizadores no existe.',
+
+            'organizers.*.role_label.string' => 'El rol del organizador debe ser un texto válido.',
+            'organizers.*.role_label.max' => 'El rol del organizador no puede superar los 100 caracteres.',
         ];
     }
 }
