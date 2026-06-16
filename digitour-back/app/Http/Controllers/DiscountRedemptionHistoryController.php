@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreDiscountRedemptionHistoryRequest;
 use App\Http\Requests\UpdateDiscountRedemptionHistoryRequest;
+use App\Http\Requests\RedeemPromotionRequest;
 use App\Models\Business;
 use App\Models\Tourist;
 use App\Models\WebContent;
@@ -40,7 +41,7 @@ class DiscountRedemptionHistoryController extends BaseApiController
         return $this->success(null, 'DiscountRedemptionHistory deleted successfully.');
     }
 
-    public function redeemPromotion(Business $business, int $promotionId, Tourist $tourist)
+    public function redeemPromotion(RedeemPromotionRequest $request, Business $business, int $promotionId, Tourist $tourist)
     {
         if ((bool) $business->softdeleted === true) {
             return $this->error('Negocio no encontrado.', 404);
@@ -50,8 +51,18 @@ class DiscountRedemptionHistoryController extends BaseApiController
             return $this->error('Turista no encontrado.', 404);
         }
 
+        $validated = $request->validated();
+
+        $hasCustomPricing = array_key_exists('custom_service_price', $validated)
+            || array_key_exists('custom_discount_percentage', $validated);
+
+        $definePermanent = filter_var(
+            $validated['define_permanent'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        );
+
         try {
-            $result = DB::transaction(function () use ($business, $promotionId, $tourist) {
+            $result = DB::transaction(function () use ($business, $promotionId, $tourist, $validated, $hasCustomPricing, $definePermanent) {
                 $lockedTourist = Tourist::query()
                     ->where('id', $tourist->id)
                     ->lockForUpdate()
@@ -109,32 +120,69 @@ class DiscountRedemptionHistoryController extends BaseApiController
                     ];
                 }
 
-                $servicePrice = (int) ($promotion['service_price'] ?? 0);
-                $discountPercentage = (float) ($promotion['discount_percentage'] ?? 0);
+                $promotionType = strtolower(trim((string) ($promotion['promotion_type'] ?? 'discount')));
 
-                if ($servicePrice <= 0) {
+                if ($promotionType === 'gift' && $hasCustomPricing) {
                     return [
                         'success' => false,
-                        'message' => 'La promoción no tiene un precio de servicio válido.',
+                        'message' => 'Las promociones tipo regalo no permiten modificar precio ni porcentaje de descuento.',
                         'code' => 422,
                     ];
                 }
 
-                if ($discountPercentage < 0 || $discountPercentage > 100) {
-                    return [
-                        'success' => false,
-                        'message' => 'La promoción no tiene un porcentaje de descuento válido.',
-                        'code' => 422,
-                    ];
+                if ($promotionType === 'gift') {
+                    $discountAmount = 0;
+                    $requiredPoints = (int) ($promotion['required_points'] ?? 0);
+                    $cashAmountToPay = 0;
+
+                    if ($requiredPoints <= 0) {
+                        return [
+                            'success' => false,
+                            'message' => 'La promoción tipo regalo no tiene puntos requeridos válidos.',
+                            'code' => 422,
+                        ];
+                    }
+                } else {
+                    $servicePrice = $hasCustomPricing
+                        ? (int) $validated['custom_service_price']
+                        : (int) ($promotion['service_price'] ?? 0);
+
+                    $discountPercentage = $hasCustomPricing
+                        ? (float) $validated['custom_discount_percentage']
+                        : (float) ($promotion['discount_percentage'] ?? 0);
+
+                    if ($servicePrice <= 0) {
+                        return [
+                            'success' => false,
+                            'message' => 'La promoción no tiene un precio de servicio válido.',
+                            'code' => 422,
+                        ];
+                    }
+
+                    if ($discountPercentage < 0 || $discountPercentage > 100) {
+                        return [
+                            'success' => false,
+                            'message' => 'La promoción no tiene un porcentaje de descuento válido.',
+                            'code' => 422,
+                        ];
+                    }
+
+                    $discountAmount = PointRuleHelper::calculateDiscountAmount(
+                        $servicePrice,
+                        $discountPercentage
+                    );
+
+                    if ($discountAmount <= 0) {
+                        return [
+                            'success' => false,
+                            'message' => 'La promoción no genera un descuento válido.',
+                            'code' => 422,
+                        ];
+                    }
+
+                    $requiredPoints = PointRuleHelper::calculateRequiredPoints($discountAmount);
+                    $cashAmountToPay = max(0, $servicePrice - $discountAmount);
                 }
-
-                $discountAmount = PointRuleHelper::calculateDiscountAmount(
-                    $servicePrice,
-                    $discountPercentage
-                );
-
-                $requiredPoints = PointRuleHelper::calculateRequiredPoints($discountAmount);
-                $cashAmountToPay = max(0, $servicePrice - $discountAmount);
 
                 if ((int) $lockedTourist->points < $requiredPoints) {
                     return [
@@ -159,16 +207,36 @@ class DiscountRedemptionHistoryController extends BaseApiController
                     ];
                 }
 
+                $shouldSavePromotions = false;
+
                 if (! $isUnlimited) {
                     $promotions[$promotionKey]['available_promotions'] = $availablePromotions - 1;
                     $promotions[$promotionKey]['is_unlimited'] = false;
+                    $shouldSavePromotions = true;
                 }
 
-                $promotions[$promotionKey]['discount_amount'] = $discountAmount;
-                $promotions[$promotionKey]['required_points'] = $requiredPoints;
+                if ($promotionType === 'discount') {
+                    if ($hasCustomPricing && $definePermanent) {
+                        $promotions[$promotionKey]['service_price'] = $servicePrice;
+                        $promotions[$promotionKey]['discount_percentage'] = $discountPercentage;
+                        $promotions[$promotionKey]['discount_amount'] = $discountAmount;
+                        $promotions[$promotionKey]['required_points'] = $requiredPoints;
 
-                $webContent->promotions = $promotions;
-                $webContent->save();
+                        $shouldSavePromotions = true;
+                    }
+
+                    if (! $hasCustomPricing) {
+                        $promotions[$promotionKey]['discount_amount'] = $discountAmount;
+                        $promotions[$promotionKey]['required_points'] = $requiredPoints;
+
+                        $shouldSavePromotions = true;
+                    }
+                }
+
+                if ($shouldSavePromotions) {
+                    $webContent->promotions = $promotions;
+                    $webContent->save();
+                }
 
                 $lockedTourist->decrement('points', $requiredPoints);
 
@@ -179,16 +247,14 @@ class DiscountRedemptionHistoryController extends BaseApiController
                 ]);
 
                 $earnedPoints = 0;
-                $assignment = null;
 
                 if ($cashAmountToPay > 0) {
-                    $purchaseRate = (int) config('points.purchase_rate', 1000);
-                    $earnedPoints = (int) ceil($cashAmountToPay / $purchaseRate);
+                    $earnedPoints = PointRuleHelper::calculateEarnedPoints($cashAmountToPay);
 
                     if ($earnedPoints > 0) {
                         $lockedTourist->increment('points', $earnedPoints);
 
-                        $assignment = Assignment::create([
+                        Assignment::create([
                             'points' => $earnedPoints,
                             'source_amount' => $cashAmountToPay,
                             'business_id' => $business->id,
@@ -201,14 +267,15 @@ class DiscountRedemptionHistoryController extends BaseApiController
 
                 return [
                     'success' => true,
-                    'promotion' => $promotions[$promotionKey],
-                    'redemption' => $redemption,
-                    'assignment' => $assignment,
-                    'tourist' => $lockedTourist->fresh(),
-                    'required_points' => $requiredPoints,
-                    'discount_amount' => $discountAmount,
-                    'cash_amount_to_pay' => $cashAmountToPay,
-                    'earned_points' => $earnedPoints,
+                    'promotion_type' => $promotionType,
+                    'redemption_id' => (int) $redemption->id,
+                    'required_points' => (int) $requiredPoints,
+                    'discount_amount' => (int) $discountAmount,
+                    'cash_amount_to_pay' => (int) $cashAmountToPay,
+                    'earned_points' => (int) $earnedPoints,
+                    'tourist_current_points' => (int) $lockedTourist->fresh()->points,
+                    'custom_pricing_applied' => $promotionType === 'discount' && $hasCustomPricing,
+                    'defined_permanently' => $promotionType === 'discount' && $hasCustomPricing && $definePermanent,
                 ];
             });
 
@@ -217,16 +284,16 @@ class DiscountRedemptionHistoryController extends BaseApiController
             }
 
             return $this->success([
-                'business_id' => (int) $business->id,
-                'tourist_id' => (int) $tourist->id,
                 'promotion_id' => (int) $promotionId,
+                'promotion_type' => $result['promotion_type'],
                 'points_redeemed' => (int) $result['required_points'],
                 'discount_amount' => (int) $result['discount_amount'],
                 'cash_amount_to_pay' => (int) $result['cash_amount_to_pay'],
                 'points_assigned_by_cash_payment' => (int) $result['earned_points'],
-                'tourist_current_points' => (int) $result['tourist']->points,
-                'redemption_id' => (int) $result['redemption']->id,
-                'assignment_id' => $result['assignment'] ? (int) $result['assignment']->id : null,
+                'tourist_current_points' => (int) $result['tourist_current_points'],
+                'redemption_id' => (int) $result['redemption_id'],
+                'custom_pricing_applied' => (bool) $result['custom_pricing_applied'],
+                'defined_permanently' => (bool) $result['defined_permanently'],
             ], 'Promoción canjeada exitosamente.', 201);
         } catch (\Throwable $e) {
             return $this->error('No se pudo canjear la promoción.', 500);
