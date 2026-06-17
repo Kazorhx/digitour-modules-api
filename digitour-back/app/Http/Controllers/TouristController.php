@@ -8,11 +8,13 @@ use App\Models\Tourist;
 use App\Models\Assignment;
 use App\Models\Registration;
 use App\Models\Business;
+use App\Models\TouristRanking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\TouristPointMovementService;
 use App\Services\ImageStorageService;
 use App\Support\ImagePathHelper;
+use App\Support\TouristRankingHelper;
 
 class TouristController extends BaseApiController
 {
@@ -211,6 +213,114 @@ class TouristController extends BaseApiController
         return $this->success(
             $events,
             'Eventos inscritos del turista cargados exitosamente.'
+        );
+    }
+
+    public function showTouristRank(Tourist $tourist)
+    {
+        if ($tourist->softdeleted) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        $touristRanking = TouristRanking::query()
+            ->where('tourist_id', $tourist->id)
+            ->first();
+
+        if (! $touristRanking) {
+            return $this->error('Ranking del turista no encontrado.', 404);
+        }
+
+        $rankingPoints = (int) $touristRanking->ranking_points;
+        $rank = TouristRankingHelper::getRank($rankingPoints);
+
+        return $this->success(
+            [
+                'tourist_id' => (int) $touristRanking->tourist_id,
+                'tourist_nickname' => $touristRanking->tourist_nickname,
+                'tourist_code' => $touristRanking->tourist_code,
+                'ranking_points' => $rankingPoints,
+                'rank' => $rank,
+                'rank_label' => TouristRankingHelper::getRankLabel($rank),
+            ],
+            'Rango del turista cargado exitosamente.'
+        );
+    }
+
+    public function searchTouristRankByNickname(Request $request)
+    {
+        $nickname = trim((string) $request->query('nickname', ''));
+
+        if ($nickname === '') {
+            return $this->error('El nickname es obligatorio.', 422);
+        }
+
+        $touristRanking = TouristRanking::query()
+            ->whereRaw('LOWER(tourist_nickname) = ?', [mb_strtolower($nickname)])
+            ->first();
+
+        if (! $touristRanking) {
+            return $this->error('No se encontró un turista con ese nickname.', 404);
+        }
+
+        $rankingPoints = (int) $touristRanking->ranking_points;
+        $rank = TouristRankingHelper::getRank($rankingPoints);
+
+        $position = null;
+
+        if ($rank !== null) {
+            $position = TouristRankingHelper::formatPosition(
+                TouristRankingHelper::getPositionWithinRank($touristRanking, $rank)
+            );
+        }
+
+        return $this->success(
+            [
+                'position' => $position,
+                'tourist_nickname' => $touristRanking->tourist_nickname,
+                'ranking_points' => $rankingPoints,
+                'rank' => $rank,
+                'rank_label' => TouristRankingHelper::getRankLabel($rank),
+            ],
+            'Rango del turista encontrado exitosamente.'
+        );
+    }
+
+    public function getTouristRankingsByRank()
+    {
+        $rankings = collect(TouristRankingHelper::categoriesFromHighestToLowest())
+            ->map(function (string $rank) {
+                $query = TouristRanking::query();
+
+                TouristRankingHelper::applyRankRange($query, $rank);
+
+                $tourists = $query
+                    ->orderByDesc('ranking_points')
+                    ->orderBy('tourist_id')
+                    ->limit(30)
+                    ->get();
+
+                if ($tourists->isEmpty()) {
+                    return null;
+                }
+
+                return [
+                    'rank' => $rank,
+                    'rank_label' => TouristRankingHelper::getRankLabel($rank),
+                    'tourists' => $tourists->map(function (TouristRanking $touristRanking, int $index) {
+                        return [
+                            'position' => TouristRankingHelper::formatPosition($index + 1),
+                            'tourist_nickname' => $touristRanking->tourist_nickname,
+                            'ranking_points' => (int) $touristRanking->ranking_points,
+                        ];
+                    })->values(),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return $this->success(
+            $rankings,
+            'Ranking de turistas por rango cargado exitosamente.'
         );
     }
 

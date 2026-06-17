@@ -31,6 +31,10 @@ Route::prefix(config('api.version'))->group(function () {
     Route::post('tourists/forgot-password', [AuthController::class, 'sendTouristResetPasswordLink']);
     Route::post('tourists/reset-password', [AuthController::class, 'resetTouristPassword']);
 
+    // TOURIST PUBLIC
+    Route::get('tourists/ranks/search-by-nickname', [TouristController::class, 'searchTouristRankByNickname']);
+    Route::get('tourists/ranks/by-rank', [TouristController::class, 'getTouristRankingsByRank']);
+    
     // BUSINESS CATEGORIES PUBLIC
     Route::get('business-categories', [BusinessCategoryController::class, 'index']);
 
@@ -87,6 +91,7 @@ Route::prefix(config('api.version'))->group(function () {
         Route::get('/tourists', [TouristController::class, 'index']);
         Route::get('tourist/profile', [TouristController::class, 'show']);
         Route::get('tourists/by-code/{tourist:code}', [TouristController::class, 'searchByCode']);
+        Route::get('tourists/{tourist}/rank', [TouristController::class, 'showTouristRank'])->whereNumber('tourist');
         Route::patch('tourists/{tourist}/profile', [TouristController::class, 'update']);
         Route::get('tourists/{tourist}/point-movements', [TouristController::class, 'pointMovements']);
         Route::post('businesses/{business}/events/{event}/tourists/{tourist}/registrations',[RegistrationController::class, 'registerTouristToEvent'])->whereNumber('business')->whereNumber('event')->whereNumber('tourist');
