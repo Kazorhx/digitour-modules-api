@@ -299,10 +299,6 @@ class TouristController extends BaseApiController
                     ->limit(30)
                     ->get();
 
-                if ($tourists->isEmpty()) {
-                    return null;
-                }
-
                 return [
                     'rank' => $rank,
                     'rank_label' => TouristRankingHelper::getRankLabel($rank),
@@ -315,7 +311,6 @@ class TouristController extends BaseApiController
                     })->values(),
                 ];
             })
-            ->filter()
             ->values();
 
         return $this->success(
