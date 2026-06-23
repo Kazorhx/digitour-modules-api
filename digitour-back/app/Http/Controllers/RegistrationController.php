@@ -162,4 +162,106 @@ class RegistrationController extends BaseApiController
             return $this->error('No se pudo realizar la inscripción al evento.', 500);
         }
     }
+
+    // Cancela la inscripción de un turista en un evento vigente.
+    // Softdeletea la inscripción y libera un cupo si el evento tiene capacidad limitada.
+    public function cancelEventRegistration(Event $event, Tourist $tourist)
+    {
+        if ((bool) $event->softdeleted === true) {
+            return $this->error('Evento no encontrado.', 404);
+        }
+
+        if ((bool) $tourist->softdeleted === true) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        $eventDate = Carbon::parse(
+            $event->getRawOriginal('event_datetime'),
+            'America/Santiago'
+        );
+
+        $registrationLimit = $eventDate
+            ->copy()
+            ->endOfDay();
+
+        if (now('America/Santiago')->gt($registrationLimit)) {
+            return $this->error('No es posible cancelar la inscripción de un evento que ya finalizó.', 422);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($event, $tourist) {
+                $lockedEvent = Event::query()
+                    ->where('id', $event->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $lockedEvent || (bool) $lockedEvent->softdeleted === true) {
+                    return [
+                        'success' => false,
+                        'message' => 'Evento no encontrado.',
+                        'code' => 404,
+                    ];
+                }
+
+                $registration = Registration::query()
+                    ->where('event_id', $lockedEvent->id)
+                    ->where('tourist_id', $tourist->id)
+                    ->where('softdeleted', false)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $registration) {
+                    return [
+                        'success' => false,
+                        'message' => 'El turista no está inscrito en este evento.',
+                        'code' => 404,
+                    ];
+                }
+
+                if ((bool) $registration->attended === true) {
+                    return [
+                        'success' => false,
+                        'message' => 'No es posible cancelar la inscripción de un evento al que ya asistió.',
+                        'code' => 422,
+                    ];
+                }
+
+                $registration->forceFill([
+                    'softdeleted' => true,
+                ])->save();
+
+                if (! is_null($lockedEvent->capacity)) {
+                    $lockedEvent->increment('capacity');
+                    $lockedEvent->refresh();
+                }
+
+                return [
+                    'success' => true,
+                    'registration' => $registration,
+                    'event' => $lockedEvent,
+                ];
+            });
+
+            if (! $result['success']) {
+                return $this->error($result['message'], $result['code']);
+            }
+
+            $registration = $result['registration'];
+            $updatedEvent = $result['event'];
+
+            return $this->success([
+                'id' => (int) $registration->id,
+                'date' => $registration->date
+                    ? \Carbon\Carbon::parse($registration->date)->format('d/m/Y H:i:s')
+                    : null,
+                'attended' => (bool) $registration->attended,
+                'event_id' => (int) $registration->event_id,
+                'tourist_id' => (int) $registration->tourist_id,
+                'capacity' => is_null($updatedEvent->capacity) ? null : (int) $updatedEvent->capacity,
+                'is_unlimited_capacity' => is_null($updatedEvent->capacity),
+            ], 'Inscripción al evento cancelada exitosamente.', 200);
+        } catch (\Throwable $e) {
+            return $this->error('No se pudo cancelar la inscripción al evento.', 500);
+        }
+    }
 }

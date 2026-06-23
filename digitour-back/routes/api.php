@@ -86,7 +86,8 @@ Route::prefix(config('api.version'))->group(function () {
 
         // EVENT PRIVATE (TURISTA)
         Route::get('businesses/{business}/events/{event}/registered-tourists', [EventController::class, 'registeredTourists']);
-
+        Route::delete('events/{event}/tourists/{tourist}/registration',[RegistrationController::class, 'cancelEventRegistration']);
+        
         // TOURIST PRIVATE
         Route::get('/tourists', [TouristController::class, 'index']);
         Route::get('tourist/profile', [TouristController::class, 'show']);
