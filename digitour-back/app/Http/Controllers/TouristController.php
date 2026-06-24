@@ -64,7 +64,6 @@ class TouristController extends BaseApiController
                     Assignment::create([
                         'business_id' => null,
                         'tourist_id' => $tourist->id,
-                        'referrer_tourist_id' => null,
                         'assignment_type_id' => $assignmentTypeId,
                         'points' => $points,
                     ]);

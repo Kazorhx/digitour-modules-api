@@ -259,7 +259,6 @@ class DiscountRedemptionHistoryController extends BaseApiController
                             'source_amount' => $cashAmountToPay,
                             'business_id' => $business->id,
                             'tourist_id' => $lockedTourist->id,
-                            'referrer_tourist_id' => null,
                             'assignment_type_id' => 2,
                         ]);
                     }

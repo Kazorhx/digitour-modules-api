@@ -27,9 +27,9 @@ class Tourist extends Authenticatable
     ];
 
     protected $casts = [
-    'id' => 'integer',
-    'points' => 'integer',
-    'softdeleted' => 'boolean',
+        'id' => 'integer',
+        'points' => 'integer',
+        'softdeleted' => 'boolean',
     ];
     
     protected $hidden = [
@@ -44,11 +44,6 @@ class Tourist extends Authenticatable
     public function assignments()
     {
         return $this->hasMany(Assignment::class, 'tourist_id');
-    }
-
-    public function referredAssignments()
-    {
-        return $this->hasMany(Assignment::class, 'referrer_tourist_id');
     }
 
     public function discountRedemptionHistories()

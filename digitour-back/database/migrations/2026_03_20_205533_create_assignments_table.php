@@ -17,7 +17,6 @@ return new class extends Migration
             $table->unsignedInteger('source_amount')->nullable();
             $table->unsignedBigInteger('business_id')->nullable();
             $table->unsignedBigInteger('tourist_id');
-            $table->unsignedBigInteger('referrer_tourist_id')->nullable();
             $table->unsignedBigInteger('assignment_type_id');
             $table->boolean('softdeleted')->default(false);
             $table->timestamps();

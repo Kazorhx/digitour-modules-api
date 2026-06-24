@@ -72,7 +72,6 @@ class AssignmentController extends BaseApiController
                 'source_amount' => $request->source_amount,
                 'business_id' => $business->id,
                 'tourist_id' => $tourist->id,
-                'referrer_tourist_id' => null,
                 'assignment_type_id' => 2,
             ]);
         });
@@ -199,7 +198,6 @@ class AssignmentController extends BaseApiController
                     'source_amount' => null,
                     'business_id' => $business->id,
                     'tourist_id' => $tourist->id,
-                    'referrer_tourist_id' => null,
                     'assignment_type_id' => 4,
                 ]);
 
@@ -258,7 +256,6 @@ class AssignmentController extends BaseApiController
                     'source_amount' => null,
                     'business_id' => $business->id,
                     'tourist_id' => $tourist->id,
-                    'referrer_tourist_id' => null,
                     'assignment_type_id' => 1,
                 ]);
 
