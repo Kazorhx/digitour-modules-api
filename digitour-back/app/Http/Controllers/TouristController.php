@@ -92,8 +92,8 @@ class TouristController extends BaseApiController
         );
     }
 
-    // Muestra solo eventos no eliminados y con fecha vigente.
-    // Si el evento ya pasó, no se muestra aunque siga existiendo en BD.
+    // Muestra solo eventos inscritos activos, no eliminados y vigentes durante todo el día del evento.
+    // Si el evento ya pasó de día, no se muestra aunque siga existiendo en BD.
     public function registeredEventCards(Tourist $tourist)
     {
         if ($tourist->softdeleted) {
@@ -102,12 +102,16 @@ class TouristController extends BaseApiController
 
         $registrations = Registration::query()
             ->with([
-                'event.webContents:id,event_id,title,header,text_1,text_2,text_3,slug',
+                'event.webContents' => function ($query) {
+                    $query->select('id', 'event_id', 'title', 'header', 'text_1', 'text_2', 'text_3', 'slug')
+                        ->where('softdeleted', false);
+                },
             ])
             ->where('tourist_id', $tourist->id)
+            ->where('softdeleted', false)
             ->whereHas('event', function ($query) {
                 $query->where('softdeleted', false)
-                    ->where('event_datetime', '>=', now('America/Santiago')->format('Y-m-d H:i:s'));
+                    ->whereDate('event_datetime', '>=', now('America/Santiago')->toDateString());
             })
             ->orderByDesc('id')
             ->get();
