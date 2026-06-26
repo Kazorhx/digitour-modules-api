@@ -13,13 +13,23 @@ class RegisterTouristRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('nickname')) {
+            $this->merge([
+                'nickname' => trim($this->nickname),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'nickname' => [
                 'required',
                 'string',
-                'max:255',
+                'min:2',
+                'max:20',
                 'unique:digitour_db.tourists,nickname',
             ],
             'email' => [
@@ -41,7 +51,8 @@ class RegisterTouristRequest extends FormRequest
         return [
             'nickname.required' => 'El nombre de usuario es obligatorio.',
             'nickname.string' => 'El nombre de usuario debe ser un texto válido.',
-            'nickname.max' => 'El nombre de usuario no puede superar los 255 caracteres.',
+            'nickname.min' => 'El nombre de usuario debe tener al menos 2 caracteres.',
+            'nickname.max' => 'El nombre de usuario no puede superar los 20 caracteres.',
             'nickname.unique' => 'El nombre de usuario ya existe, elige otro por favor.',
 
             'email.required' => 'El correo electrónico es obligatorio.',

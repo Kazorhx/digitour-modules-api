@@ -12,6 +12,15 @@ class UpdateTouristRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('nickname')) {
+            $this->merge([
+                'nickname' => trim($this->nickname),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         $tourist = $this->route('tourist');
@@ -21,7 +30,10 @@ class UpdateTouristRequest extends FormRequest
                 'sometimes',
                 'required',
                 'string',
-                'max:50',
+                'min:2',
+                'max:20',
+                Rule::unique('digitour_db.tourists', 'nickname')
+                    ->ignore($tourist->id),
             ],
 
             'phone' => [
@@ -29,7 +41,7 @@ class UpdateTouristRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:20',
-                Rule::unique('tourists', 'phone')
+                Rule::unique('digitour_db.tourists', 'phone')
                     ->ignore($tourist->id),
             ],
 
@@ -38,7 +50,7 @@ class UpdateTouristRequest extends FormRequest
                 'required',
                 'email',
                 'max:100',
-                Rule::unique('tourists', 'email')
+                Rule::unique('digitour_db.tourists', 'email')
                     ->ignore($tourist->id),
             ],
 
@@ -67,7 +79,9 @@ class UpdateTouristRequest extends FormRequest
         return [
             'nickname.required' => 'El nickname es obligatorio cuando se envía.',
             'nickname.string' => 'El nickname debe ser un texto válido.',
-            'nickname.max' => 'El nickname no puede superar los 50 caracteres.',
+            'nickname.min' => 'El nickname debe tener al menos 2 caracteres.',
+            'nickname.max' => 'El nickname no puede superar los 20 caracteres.',
+            'nickname.unique' => 'El nickname ingresado ya está en uso.',
 
             'phone.string' => 'El teléfono debe ser un texto válido.',
             'phone.max' => 'El teléfono no puede superar los 20 caracteres.',
