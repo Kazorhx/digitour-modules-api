@@ -22,7 +22,9 @@ class StoreOrganizationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'name' => ['required', 'string', 'max:255'],
+            'commune_id' => ['required', 'integer'],
+            'responsible_user_id' => ['required', 'integer'],
         ];
     }
 }

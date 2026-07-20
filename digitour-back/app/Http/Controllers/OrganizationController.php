@@ -7,54 +7,81 @@ use App\Http\Requests\UpdateOrganizationRequest;
 use App\Models\Organization;
 use App\Models\WebContent;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Support\HomeItemsHelper;
 
 class OrganizationController extends BaseApiController
 {
     public function index()
     {
-        return $this->success([], 'Organization list retrieved successfully.');
+        return $this->success([], 'Lista de organizaciones cargada exitosamente.');
     }
 
     public function store(StoreOrganizationRequest $request)
     {
-        $organization = Organization::create([
-            'name' => $request->name,
-            'commune_id' => $request->commune_id,
-            'responsible_user_id' => $request->responsible_user_id,
-        ]);
+        $organizationExists = Organization::where('name', $request->name)
+            ->where('commune_id', $request->commune_id)
+            ->exists();
 
-        WebContent::create([
-            'organization_id' => $organization->id,
-            'slug' => "organization-{$organization->id}-display",
-            'display_config' => [],
-        ]);
+        if ($organizationExists) {
+            return $this->error(
+                'Ya existe una organización con este nombre en la comuna seleccionada.',
+                422
+            );
+        }
 
-        return $this->success($organization, 'Organization created successfully.', 201);
+        $organization = DB::transaction(function () use ($request) {
+            $organization = Organization::create([
+                'name' => $request->name,
+                'commune_id' => $request->commune_id,
+                'responsible_user_id' => $request->responsible_user_id,
+            ]);
+
+            WebContent::create([
+                'organization_id' => $organization->id,
+                'slug' => "organization-{$organization->id}-display",
+                'display_config' => [],
+            ]);
+
+            WebContent::create([
+                'organization_id' => $organization->id,
+                'slug' => "organization-{$organization->id}-presentation",
+            ]);
+
+            return $organization;
+        });
+
+        return $this->success(
+            $organization,
+            'Organización creada exitosamente.',
+            201
+        );
     }
 
     public function show(Organization $organization)
     {
-        return $this->success($organization, 'Organization retrieved successfully.');
+        return $this->success($organization, 'Organización cargada exitosamente.');
     }
 
     public function update(UpdateOrganizationRequest $request, Organization $organization)
     {
         $organization->update($request->validated());
 
-        return $this->success($organization, 'Organization updated successfully.');
+        return $this->success($organization, 'Organización actualizada exitosamente.');
     }
 
     public function destroy(Organization $organization)
     {
-        return $this->success(null, 'Organization deleted successfully.');
+        return $this->success(null, 'Organización eliminada exitosamente.');
     }
 
     public function display(Organization $organization)
     {
         $organization->load('commune.province.region');
 
-        $webContent = WebContent::where('organization_id', $organization->id)->first();
+        $webContent = WebContent::where('organization_id', $organization->id)
+            ->where('slug', "organization-{$organization->id}-display")
+            ->first();
 
         return $this->success([
             'name' => $organization->name,
@@ -62,7 +89,7 @@ class OrganizationController extends BaseApiController
                 'id' => $organization->commune?->province?->region?->id,
                 'name' => $organization->commune?->province?->region?->name,
             ],
-            'display_config' => $webContent->display_config ?? [],
+            'display_config' => $webContent?->display_config ?? [],
         ], 'Información visual de la organización cargada exitosamente.');
     }
 
@@ -74,15 +101,15 @@ class OrganizationController extends BaseApiController
             'main_activities' => 'sometimes|nullable|string|max:255',
         ]);
 
-        $webContent = WebContent::firstOrCreate([
-            'organization_id' => $organization->id,
-            'business_id' => null,
-            'pack_id' => null,
-            'event_id' => null,
-        ], [
-            'slug' => "organization-{$organization->id}-display",
-            'display_config' => [],
-        ]);
+        $webContent = WebContent::firstOrCreate(
+            [
+                'organization_id' => $organization->id,
+                'slug' => "organization-{$organization->id}-display",
+            ],
+            [
+                'display_config' => [],
+            ]
+        );
 
         $displayConfig = $webContent->display_config ?? [];
 
@@ -122,6 +149,7 @@ class OrganizationController extends BaseApiController
         return $this->success([
             'title' => $webContent?->title,
             'description' => $webContent?->text_1,
+            'url_address' => $webContent?->text_2,
         ], 'Presentación de la organización cargada exitosamente.');
     }
 
@@ -130,15 +158,15 @@ class OrganizationController extends BaseApiController
         $validated = $request->validate([
             'title' => 'sometimes|nullable|string|max:255',
             'description' => 'sometimes|nullable|string',
+            'url_address' => 'sometimes|nullable|string',
         ]);
 
-        $webContent = WebContent::where('organization_id', $organization->id)
-            ->where('slug', "organization-{$organization->id}-presentation")
-            ->first();
-
-        if (! $webContent) {
-            return $this->error('No existe una presentación configurada para esta organización.', 404);
-        }
+        $webContent = WebContent::firstOrCreate(
+            [
+                'organization_id' => $organization->id,
+                'slug' => "organization-{$organization->id}-presentation",
+            ]
+        );
 
         $data = [];
 
@@ -150,6 +178,10 @@ class OrganizationController extends BaseApiController
             $data['text_1'] = $validated['description'];
         }
 
+        if (array_key_exists('url_address', $validated)) {
+            $data['text_2'] = $validated['url_address'];
+        }
+
         if (! empty($data)) {
             $webContent->update($data);
             $webContent->refresh();
@@ -158,6 +190,7 @@ class OrganizationController extends BaseApiController
         return $this->success([
             'title' => $webContent->title,
             'description' => $webContent->text_1,
+            'url_address' => $webContent->text_2,
         ], 'Presentación de la organización actualizada exitosamente.');
     }
 

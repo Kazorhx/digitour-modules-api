@@ -40,7 +40,7 @@ class UpdateTouristRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'string',
-                'max:20',
+                'max:11',
                 Rule::unique('digitour_db.tourists', 'phone')
                     ->ignore($tourist->id),
             ],
@@ -64,6 +64,7 @@ class UpdateTouristRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'integer',
+                'between:1000,9999',
             ],
 
             'gender' => [
