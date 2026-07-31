@@ -43,7 +43,7 @@ class PackController extends BaseApiController
             ->get();
 
         $webContents = WebContent::query()
-            ->select(['pack_id', 'title', 'header'])
+            ->select(['pack_id', 'title', 'text_1'])
             ->where('softdeleted', false)
             ->whereIn('pack_id', $packs->pluck('id'))
             ->get()
@@ -56,7 +56,7 @@ class PackController extends BaseApiController
                 'id' => (int) $pack->id,
                 'business_id' => (int) $pack->business_id,
                 'title' => $webContent?->title ?? $pack->name,
-                'header' => $webContent?->header,
+                'text_1' => $webContent?->text_1,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
                     ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id)
                 ),

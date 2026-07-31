@@ -49,7 +49,7 @@ class EventController extends BaseApiController
             ->get();
 
         $webContents = WebContent::query()
-            ->select('id', 'business_id', 'event_id', 'title', 'header')
+            ->select('id', 'business_id', 'event_id', 'title', 'text_1')
             ->where('softdeleted', false)
             ->whereIn('event_id', $events->pluck('id'))
             ->get()
@@ -62,7 +62,7 @@ class EventController extends BaseApiController
                 'id' => (int) $event->id,
                 'business_id' => (int) $event->business_id,
                 'title' => $webContent?->title ?? $event->name,
-                'header' => $webContent?->header,
+                'text_1' => $webContent?->text_1,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
                     ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
                 ),
