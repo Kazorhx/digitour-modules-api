@@ -15,7 +15,7 @@ class UpdateEventRequest extends FormRequest
     {
         return [
             'title' => ['sometimes', 'string', 'max:255'],
-            'header' => ['sometimes', 'string', 'max:255'],
+            'header' => ['sometimes', 'nullable', 'string', 'max:255'],
             'text_1' => ['sometimes', 'nullable', 'string'],
             'text_2' => ['sometimes', 'nullable', 'string'],
             'text_3' => ['sometimes', 'nullable', 'string'],
