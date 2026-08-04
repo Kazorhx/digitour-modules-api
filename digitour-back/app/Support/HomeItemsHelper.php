@@ -50,7 +50,7 @@ class HomeItemsHelper
                     'type' => 'event',
                     'label' => 'Eventos',
                     'title' => $content?->title ?? $event->name,
-                    'description' => $content?->header ?? $content?->text_1,
+                    'description' => $content?->text_1,
                     'image_url' => ImageStorageService::getMainImageUrl(
                         ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id)
                     ),
@@ -78,7 +78,7 @@ class HomeItemsHelper
                     'type' => 'pack',
                     'label' => 'Panoramas',
                     'title' => $content?->title ?? $pack->name,
-                    'description' => $content?->header ?? $content?->text_1,
+                    'description' => $content?->text_1,
                     'image_url' => ImageStorageService::getMainImageUrl(
                         ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id)
                     ),
