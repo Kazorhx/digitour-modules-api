@@ -254,7 +254,7 @@ class TouristController extends BaseApiController
         $nickname = trim((string) $request->query('nickname', ''));
 
         if ($nickname === '') {
-            return $this->error('El nickname es obligatorio.', 422);
+            return $this->error('El nombre es obligatorio.', 422);
         }
 
         $touristRanking = TouristRanking::query()
@@ -262,7 +262,7 @@ class TouristController extends BaseApiController
             ->first();
 
         if (! $touristRanking) {
-            return $this->error('No se encontró un turista con ese nickname.', 404);
+            return $this->error('No se encontró un turista con ese nombre.', 404);
         }
 
         $rankingPoints = (int) $touristRanking->ranking_points;
