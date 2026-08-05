@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ImageStorageService
 {
-    protected static array $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+    protected static array $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'avif'];
 
     public static function ensureDirectoryExists(string $directory): void
     {
@@ -24,7 +24,10 @@ class ImageStorageService
             $extension = strtolower($file->extension());
         }
 
-        return ltrim($extension, '.');
+        $extension = ltrim($extension, '.');
+
+        // Normalizamos jpg y jpeg a una sola extensión para evitar conflictos de nombres
+        return $extension === 'jpg' ? 'jpeg' : $extension;
     }
 
     public static function deleteExistingMainImage(string $basePath): void

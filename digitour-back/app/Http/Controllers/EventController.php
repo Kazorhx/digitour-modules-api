@@ -342,7 +342,12 @@ class EventController extends BaseApiController
         }
 
         $request->validate([
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
+        ], [
+            'main_image.required' => 'La imagen principal del evento es obligatoria.',
+            'main_image.image' => 'El archivo debe ser una imagen válida.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
         ]);
 
         try {
@@ -353,7 +358,7 @@ class EventController extends BaseApiController
             return $this->success([
                 'id' => $event->id,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
-            ], 'Imágen del evento actualizada correctamente.');
+            ], 'Imagen del evento actualizada correctamente.');
         } catch (\Throwable $e) {
             return $this->error('No se ha podido actualizar la imagen del evento.', 500);
         }

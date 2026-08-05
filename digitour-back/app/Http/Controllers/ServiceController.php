@@ -31,9 +31,19 @@ class ServiceController extends BaseApiController
     public function store(Request $request, Business $business)
     {
         $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'required|string',
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
+        ], [
+            'title.required' => 'El título del servicio es obligatorio.',
+            'title.string' => 'El título del servicio debe ser un texto válido.',
+            'title.max' => 'El título del servicio no puede superar los 255 caracteres.',
+            'description.required' => 'La descripción del servicio es obligatoria.',
+            'description.string' => 'La descripción del servicio debe ser un texto válido.',          
+            'main_image.required' => 'La imagen principal del servicio es obligatoria.',
+            'main_image.image' => 'El archivo debe ser una imagen válida.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
         ]);
 
         $webContent = $this->getWebContent($business);
@@ -138,7 +148,12 @@ class ServiceController extends BaseApiController
     public function updateMainImage(Request $request, Business $business, int $serviceId)
     {
         $request->validate([
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
+        ], [
+            'main_image.required' => 'La imagen principal del servicio es obligatoria.',
+            'main_image.image' => 'El archivo debe ser una imagen válida.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
         ]);
 
         $webContent = $this->getWebContent($business);

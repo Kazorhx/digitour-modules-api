@@ -305,7 +305,12 @@ class PromotionController extends BaseApiController
     public function updateMainImage(Request $request, Business $business, int $promotionId)
     {
         $request->validate([
-            'main_image' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
+        ], [
+            'main_image.required' => 'La imagen principal de la promoción es obligatoria.',
+            'main_image.image' => 'El archivo debe ser una imagen válida.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
         ]);
 
         $webContent = $this->getWebContent($business);

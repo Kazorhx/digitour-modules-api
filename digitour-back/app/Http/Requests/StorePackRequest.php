@@ -20,7 +20,7 @@ class StorePackRequest extends FormRequest
             'text_2' => ['nullable', 'string'],
             'text_3' => ['nullable', 'string'],
             'slug' => ['nullable', 'string', 'max:255'],
-            'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
             'organizers' => ['sometimes', 'array'],
             'organizers.*.business_id' => ['required', 'integer', 'distinct', 'exists:businesses,id'],
             'organizers.*.role_label' => ['nullable', 'string', 'max:100'],
@@ -46,7 +46,7 @@ class StorePackRequest extends FormRequest
 
             'main_image.required' => 'La imagen principal del pack es obligatoria.',
             'main_image.image' => 'El archivo debe ser una imagen válida.',
-            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png o webp.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
             'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
 
             'organizers.array' => 'Los organizadores del pack deben enviarse como una lista.',

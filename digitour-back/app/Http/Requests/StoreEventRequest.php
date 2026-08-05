@@ -23,7 +23,7 @@ class StoreEventRequest extends FormRequest
             'event_datetime' => ['required', 'date'],
             'reward_points' => ['required', 'integer', 'min:0'],
             'capacity' => ['nullable', 'integer', 'min:0'],
-            'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
             'organizers' => ['sometimes', 'array'],
             'organizers.*.business_id' => ['required', 'integer', 'distinct', 'exists:businesses,id'],
             'organizers.*.role_label' => ['nullable', 'string', 'max:100'],
@@ -60,8 +60,8 @@ class StoreEventRequest extends FormRequest
 
             'main_image.required' => 'La imagen principal del evento es obligatoria.',
             'main_image.image' => 'El archivo debe ser una imagen válida.',
-            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png o webp.',
-            'main_image.max' => 'La imagen principal no puede superar los 2 MB.',
+            'main_image.mimes' => 'La imagen principal debe estar en formato jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen principal no puede superar los 5 MB.',
 
             'organizers.array' => 'Los organizadores del evento deben enviarse como una lista.',
 

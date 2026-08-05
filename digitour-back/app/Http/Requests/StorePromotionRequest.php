@@ -66,7 +66,7 @@ class StorePromotionRequest extends FormRequest
             'main_image' => [
                 'required',
                 'image',
-                'mimes:jpg,jpeg,png,webp',
+                'mimes:jpeg,jpg,png,webp,avif',
                 'max:5120',
             ],
         ];
@@ -171,8 +171,8 @@ class StorePromotionRequest extends FormRequest
 
             'main_image.required' => 'La imagen principal es obligatoria.',
             'main_image.image' => 'El archivo debe ser una imagen válida.',
-            'main_image.mimes' => 'La imagen debe ser de tipo jpg, jpeg, png o webp.',
-            'main_image.max' => 'La imagen no puede superar los 5MB.',
+            'main_image.mimes' => 'La imagen debe ser de tipo jpg, jpeg, png, webp o avif.',
+            'main_image.max' => 'La imagen no puede superar los 5 MB.',
         ];
     }
 }
