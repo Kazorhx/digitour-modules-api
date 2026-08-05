@@ -65,7 +65,12 @@ class UserController extends BaseApiController
 
     public function destroy(User $user)
     {
-        return $this->success(null, 'User deleted successfully.');
+
+        $user->softdeleted = true;
+        
+        $user->save();
+
+        return $this->success(null, 'Usuario eliminado correctamente');
     }
 
     public function showBusinessAdmin(User $user)
