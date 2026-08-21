@@ -17,16 +17,22 @@ class PackController extends BaseApiController
 {
     public function index(Business $business)
     {
-        $packIds = Pack::query()
+        // 1. IDs de packs propios (excluyendo borrados)
+        $ownPackIds = Pack::query()
             ->where('business_id', $business->id)
-            ->pluck('id')
-            ->merge(
-                WebContent::query()
-                    ->where('softdeleted', false)
-                    ->whereNotNull('pack_id')
-                    ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
-                    ->pluck('pack_id')
-            )
+            ->where('softdeleted', false)
+            ->pluck('id');
+
+        // 2. IDs de packs en colaboración con contenidos activos
+        $collaborativePackIds = WebContent::query()
+            ->where('softdeleted', false)
+            ->whereNotNull('pack_id')
+            ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+            ->pluck('pack_id');
+
+        // 3. Fusionar IDs sin duplicados
+        $packIds = $ownPackIds
+            ->merge($collaborativePackIds)
             ->filter()
             ->unique()
             ->values();
@@ -35,6 +41,7 @@ class PackController extends BaseApiController
             return $this->success([], 'Listado de packs cargado exitosamente.');
         }
 
+        // 4. Obtener packs activos
         $packs = Pack::query()
             ->select(['id', 'business_id', 'name'])
             ->whereIn('id', $packIds)
@@ -42,6 +49,7 @@ class PackController extends BaseApiController
             ->orderBy('id', 'desc')
             ->get();
 
+        // 5. Obtener WebContents activos de esos packs
         $webContents = WebContent::query()
             ->select(['pack_id', 'title', 'text_1'])
             ->where('softdeleted', false)
@@ -49,6 +57,7 @@ class PackController extends BaseApiController
             ->get()
             ->keyBy('pack_id');
 
+        // 6. Formatear la colección final
         $rows = $packs->map(function ($pack) use ($webContents) {
             $webContent = $webContents->get($pack->id);
 

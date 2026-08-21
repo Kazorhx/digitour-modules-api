@@ -56,16 +56,10 @@ class BusinessController extends BaseApiController
             ImagePathHelper::businessHeader($business->id)
         );
 
-        $galleryImages = collect(
-            ImageStorageService::listFiles(ImagePathHelper::businessGallery($business->id))
-        )
-            ->filter(function ($path) {
-                return preg_match('/\.(jpg|jpeg|png|webp)$/i', $path);
-            })
-            ->map(function ($path) {
-                return asset('storage/' . $path);
-            })
-            ->values();
+        // Reemplazado por el helper privado para mantener consistencia limpia
+        $galleryImages = $this->getFilteredGalleryImages(
+            ImagePathHelper::businessGallery($business->id)
+        );
 
         return $this->success([
             'id' => (int) $business->id,
@@ -78,7 +72,7 @@ class BusinessController extends BaseApiController
                 'text_1' => $profile?->text_1,
                 'text_2' => $profile?->text_2,
                 'text_3' => $this->decodeProfileField($profile?->text_3),
-                'contact_details' => $this->decodeProfileField($profile?->contact_details),
+                'contact_details' => $this->decodeProfileField($profile?->contact_details), // Incluye automáticamente call_phone
                 'social_media' => $this->decodeProfileField($profile?->social_media),
                 'header_image_url' => $headerImageUrl,
                 'gallery_images' => $galleryImages,
@@ -150,16 +144,16 @@ class BusinessController extends BaseApiController
             $profile = WebContent::firstOrCreate(
                 [
                     'business_id' => $business->id,
-                    'slug' => 'business-' . $business->id . '-public-profile',
+                    'slug'        => 'business-' . $business->id . '-public-profile',
                 ],
                 [
-                    'title' => $business->responsibleUser?->name ?? 'Negocio',
-                    'header' => null,
-                    'text_1' => null,
-                    'text_2' => null,
-                    'text_3' => null,
+                    'title'           => $business->responsibleUser?->name ?? 'Negocio',
+                    'header'          => null,
+                    'text_1'          => null,
+                    'text_2'          => null,
+                    'text_3'          => null,
                     'contact_details' => null,
-                    'social_media' => null,
+                    'social_media'    => null,
                 ]
             );
 
@@ -194,6 +188,7 @@ class BusinessController extends BaseApiController
                     $validated['contact_details'],
                     [
                         'phone',
+                        'call_phone', // <--- Se añade aquí
                         'email',
                     ]
                 );
@@ -223,18 +218,18 @@ class BusinessController extends BaseApiController
             $profile->refresh();
 
             return $this->success([
-                'id' => (int) $business->id,
-                'category_id' => $business->category_id ? (int) $business->category_id : null,
+                'id'            => (int) $business->id,
+                'category_id'   => $business->category_id ? (int) $business->category_id : null,
                 'category_name' => $business->category?->name,
-                'profile' => [
-                    'title' => $profile->title,
-                    'header' => $profile->header,
-                    'text_1' => $profile->text_1,
-                    'text_2' => $profile->text_2,
-                    'text_3' => $this->decodeProfileField($profile->text_3),
+                'profile'       => [
+                    'title'           => $profile->title,
+                    'header'          => $profile->header,
+                    'text_1'          => $profile->text_1,
+                    'text_2'          => $profile->text_2,
+                    'text_3'          => $this->decodeProfileField($profile->text_3),
                     'contact_details' => $this->decodeProfileField($profile->contact_details),
-                    'social_media' => $this->decodeProfileField($profile->social_media),
-                    'slug' => $profile->slug,
+                    'social_media'    => $this->decodeProfileField($profile->social_media),
+                    'slug'            => $profile->slug,
                 ],
             ], 'Perfil público del negocio actualizado exitosamente.');
         } catch (\Throwable $e) {
@@ -259,6 +254,7 @@ class BusinessController extends BaseApiController
         $headerBasePath = ImagePathHelper::businessHeader($business->id);
         $galleryBasePath = ImagePathHelper::businessGallery($business->id);
 
+        // 1. Manejo de la imagen de portada (Header)
         if ($request->hasFile('header_image')) {
             ImageStorageService::saveMainImage(
                 $headerBasePath,
@@ -266,21 +262,28 @@ class BusinessController extends BaseApiController
             );
         }
 
+        // 2. Manejo y límite de imágenes de galería (Máximo 20)
         if ($request->hasFile('gallery_images')) {
+            $existingImages = $this->getFilteredGalleryImages($galleryBasePath);
+            $newFilesCount = count($request->file('gallery_images'));
+
+            if (($existingImages->count() + $newFilesCount) > 20) {
+                return $this->error(
+                    "La galería no puede superar el límite de 20 imágenes. Actualmente tienes {$existingImages->count()} imágenes.",
+                    422
+                );
+            }
+
             ImageStorageService::saveGalleryImages(
                 $galleryBasePath,
                 $request->file('gallery_images')
             );
         }
 
-        $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
-            ->map(fn ($path) => asset("storage/{$path}"))
-            ->values();
-
         return $this->success([
             'id' => (int) $business->id,
             'header_image_url' => ImageStorageService::getMainImageUrl($headerBasePath),
-            'gallery_images' => $galleryImages,
+            'gallery_images' => $this->getFilteredGalleryImages($galleryBasePath),
         ], 'Imágenes del perfil público actualizadas exitosamente.');
     }
 
@@ -297,14 +300,10 @@ class BusinessController extends BaseApiController
         if ($request->type === 'header') {
             ImageStorageService::deleteExistingMainImage($headerBasePath);
 
-            $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
-                ->map(fn ($path) => asset("storage/{$path}"))
-                ->values();
-
             return $this->success([
                 'id' => (int) $business->id,
                 'header_image_url' => null,
-                'gallery_images' => $galleryImages,
+                'gallery_images' => $this->getFilteredGalleryImages($galleryBasePath),
             ], 'Imagen principal del perfil público eliminada exitosamente.');
         }
 
@@ -317,18 +316,22 @@ class BusinessController extends BaseApiController
             return $this->error('No se encontró la imagen de galería indicada.', 404);
         }
 
-        $galleryImages = collect(ImageStorageService::listFiles($galleryBasePath))
-            ->map(fn ($path) => asset("storage/{$path}"))
-            ->values();
-
         return $this->success([
             'id' => (int) $business->id,
             'header_image_url' => ImageStorageService::getMainImageUrl($headerBasePath),
-            'gallery_images' => $galleryImages,
+            'gallery_images' => $this->getFilteredGalleryImages($galleryBasePath),
         ], 'Imagen de galería eliminada exitosamente.');
     }
 
     //METODOS PRIVADOS PARA AYUDAR CON LA CODIFICACION Y DECODIFICACION
+    private function getFilteredGalleryImages(string $galleryBasePath)
+    {
+        return collect(ImageStorageService::listFiles($galleryBasePath))
+            ->filter(fn ($path) => preg_match('/\.(jpg|jpeg|png|webp)$/i', $path))
+            ->map(fn ($path) => asset("storage/{$path}"))
+            ->values();
+    }
+
     private function decodeProfileField(mixed $value): mixed
     {
         if (is_null($value)) {
