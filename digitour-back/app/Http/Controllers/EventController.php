@@ -20,9 +20,16 @@ class EventController extends BaseApiController
 {
     public function index(Business $business)
     {
+        // 1. Validar que el negocio esté activo
+        if ((bool) $business->softdeleted) {
+            return $this->error('Negocio no encontrado o inactivo.', 404);
+        }
+
         $today = Carbon::now('America/Santiago')->startOfDay();
 
+        // 2. Traer solo eventos activos (Propios + Co-organizados)
         $eventIds = Event::query()
+            ->where('softdeleted', false)
             ->where('business_id', $business->id)
             ->pluck('id')
             ->merge(
@@ -208,11 +215,23 @@ class EventController extends BaseApiController
 
     public function update(UpdateEventRequest $request, Business $business, Event $event)
     {
-        if ((int) $event->business_id !== (int) $business->id) {
+        // 1. Validar Soft Delete del negocio y del evento
+        if ((bool) $business->softdeleted || (bool) $event->softdeleted) {
             return $this->error('No se encontró el evento asociado a este empresario.', 404);
         }
 
-        if ((bool) $event->softdeleted === true) {
+        // 2. Verificar pertenencia: ¿Es dueño O es co-organizador registrado en WebContent?
+        $isOwner = (int) $event->business_id === (int) $business->id;
+
+        $existingWebContent = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('event_id', $event->id)
+            ->first();
+
+        $isOrganizer = $existingWebContent && collect($existingWebContent->organizers ?? [])
+            ->contains(fn ($org) => (int) ($org['business_id'] ?? 0) === (int) $business->id);
+
+        if (! $isOwner && ! $isOrganizer) {
             return $this->error('No se encontró el evento asociado a este empresario.', 404);
         }
 
@@ -221,39 +240,42 @@ class EventController extends BaseApiController
         DB::beginTransaction();
 
         try {
-            $eventData = [];
+            // 3. Modificaciones de la tabla 'events': Exclusivas del DUEÑO
+            if ($isOwner) {
+                $eventData = [];
 
-            if (array_key_exists('title', $validated)) {
-                $eventData['name'] = $validated['title'];
+                if (array_key_exists('title', $validated)) {
+                    $eventData['name'] = $validated['title'];
+                }
+
+                if (array_key_exists('event_datetime', $validated)) {
+                    $eventData['event_datetime'] = $validated['event_datetime'];
+                }
+
+                if (array_key_exists('reward_points', $validated)) {
+                    $eventData['reward_points'] = $validated['reward_points'];
+                }
+
+                if (array_key_exists('capacity', $validated)) {
+                    $eventData['capacity'] = $validated['capacity'];
+                }
+
+                if (! empty($eventData)) {
+                    $event->fill($eventData);
+
+                    if ($event->isDirty()) {
+                        $event->save();
+                    }
+                }
             }
 
-            if (array_key_exists('event_datetime', $validated)) {
-                $eventData['event_datetime'] = $validated['event_datetime'];
-            }
+            // 4. Obtener o instanciar el WebContent (asociado siempre al dueño original del evento)
+            $webContent = $existingWebContent ?? new WebContent([
+                'business_id' => $event->business_id,
+                'event_id' => $event->id,
+            ]);
 
-            if (array_key_exists('reward_points', $validated)) {
-                $eventData['reward_points'] = $validated['reward_points'];
-            }
-
-            if (array_key_exists('capacity', $validated)) {
-                $eventData['capacity'] = $validated['capacity'];
-            }
-
-            $event->fill($eventData);
-
-            if ($event->isDirty()) {
-                $event->save();
-            }
-
-            $webContent = WebContent::query()
-                ->firstOrNew([
-                    'business_id' => $business->id,
-                    'event_id' => $event->id,
-                ]);
-
-            $webContent->business_id = $business->id;
-            $webContent->event_id = $event->id;
-
+            // 5. Contenido público: Actualizable por DUEÑO y CO-ORGANIZADORES
             $webContent->fill(collect($validated)
                 ->only([
                     'title',
@@ -274,28 +296,25 @@ class EventController extends BaseApiController
                 $webContent->slug = Str::slug($slugSource);
             }
 
-            if (array_key_exists('organizers', $validated)) {
-                $organizers = collect([
+            // 6. Gestión de co-organizadores: Exclusiva del DUEÑO
+            if ($isOwner && array_key_exists('organizers', $validated)) {
+                $mainOrganizer = collect([
                     [
-                        'business_id' => (int) $business->id,
+                        'business_id' => (int) $event->business_id,
                         'role' => 'main_organizer',
                         'role_label' => 'Organizador principal',
                     ],
                 ]);
 
                 $collaborators = collect($validated['organizers'] ?? [])
-                    ->filter(function ($organizer) use ($business) {
-                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
-                    })
-                    ->map(function ($organizer) {
-                        return [
-                            'business_id' => (int) $organizer['business_id'],
-                            'role' => 'collaborator',
-                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
-                        ];
-                    });
+                    ->filter(fn ($org) => (int) ($org['business_id'] ?? 0) !== (int) $event->business_id)
+                    ->map(fn ($org) => [
+                        'business_id' => (int) $org['business_id'],
+                        'role' => 'collaborator',
+                        'role_label' => $org['role_label'] ?? 'Colaborador',
+                    ]);
 
-                $webContent->organizers = $organizers
+                $webContent->organizers = $mainOrganizer
                     ->merge($collaborators)
                     ->unique('business_id')
                     ->values()
@@ -337,10 +356,25 @@ class EventController extends BaseApiController
 
     public function updateMainImage(Request $request, Business $business, Event $event)
     {
-        if ((int) $event->business_id !== (int) $business->id) {
+        // 1. Validar Soft Delete del negocio y del evento
+        if ((bool) $business->softdeleted || (bool) $event->softdeleted) {
             return $this->error('No se encontró el evento asociado a este empresario.', 404);
         }
 
+        // 2. Verificar pertenencia: ¿Es dueño O es co-organizador en WebContent?
+        $isOwner = (int) $event->business_id === (int) $business->id;
+
+        $isOrganizer = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('event_id', $event->id)
+            ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+            ->exists();
+
+        if (! $isOwner && ! $isOrganizer) {
+            return $this->error('No se encontró el evento asociado a este empresario.', 404);
+        }
+
+        // 3. Validar archivo de imagen
         $request->validate([
             'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
         ], [
@@ -351,12 +385,14 @@ class EventController extends BaseApiController
         ]);
 
         try {
-            $basePath = ImagePathHelper::eventBase($business->id, $event->id);
+            // Usar SIEMPRE el business_id del dueño del evento para mantener la carpeta unificada
+            $basePath = ImagePathHelper::eventBase((int) $event->business_id, (int) $event->id);
 
             ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
 
             return $this->success([
-                'id' => $event->id,
+                'id' => (int) $event->id,
+                'business_id' => (int) $event->business_id,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
             ], 'Imagen del evento actualizada correctamente.');
         } catch (\Throwable $e) {
@@ -390,10 +426,20 @@ class EventController extends BaseApiController
 
     public function registeredTourists(Business $business, Event $event)
     {
-        if (
-            (int) $event->business_id !== (int) $business->id ||
-            $event->softdeleted
-        ) {
+        // 1. Validar Soft Delete del negocio y del evento
+        if ((bool) $business->softdeleted || (bool) $event->softdeleted) {
+            return $this->error('Evento no encontrado para este negocio.', 404);
+        }
+
+        // 2. Validar pertenencia: ¿Es dueño O es co-organizador vía WebContent?
+        $businessIsOwner = (int) $event->business_id === (int) $business->id;
+        $businessIsOrganizer = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('event_id', $event->id)
+            ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+            ->exists();
+
+        if (! $businessIsOwner && ! $businessIsOrganizer) {
             return $this->error('Evento no encontrado para este negocio.', 404);
         }
 
@@ -405,8 +451,14 @@ class EventController extends BaseApiController
         ];
 
         $rows = $event->registrations()
-            ->with('tourist:id,nickname,email,phone,code')
             ->where('softdeleted', false)
+            ->whereHas('tourist', function ($query) {
+                $query->where('softdeleted', false);
+            })
+            ->with(['tourist' => function ($query) {
+                $query->select('id', 'nickname', 'email', 'phone', 'code')
+                    ->where('softdeleted', false);
+            }])
             ->orderBy('id', 'desc')
             ->get()
             ->map(function ($registration) {
@@ -426,9 +478,17 @@ class EventController extends BaseApiController
 
     public function availableEventsForRegistration(Business $business)
     {
-        $today = now('America/Santiago')->startOfDay();
+        // Validar estado del negocio
+        if ((bool) $business->softdeleted) {
+            return $this->error('Negocio no encontrado o inactivo.', 404);
+        }
+
+        // Regla: Eventos activos hasta el final del día de su realización.
+        // Para listar eventos disponibles hoy o a futuro, event_datetime debe ser mayor o igual al inicio del día de hoy.
+        $todayStart = now('America/Santiago')->startOfDay();
 
         $eventIds = Event::query()
+            ->where('softdeleted', false)
             ->where('business_id', $business->id)
             ->pluck('id')
             ->merge(
@@ -452,7 +512,7 @@ class EventController extends BaseApiController
         $events = Event::query()
             ->whereIn('id', $eventIds)
             ->where('softdeleted', false)
-            ->where('event_datetime', '>=', $today)
+            ->where('event_datetime', '>=', $todayStart)
             ->where(function ($query) {
                 $query->whereNull('capacity')
                     ->orWhere('capacity', '>', 0);
@@ -496,6 +556,7 @@ class EventController extends BaseApiController
         }
 
         $businessesQuery = Business::query()
+            ->where('softdeleted', false)
             ->with([
                 'category',
                 'webContents' => function ($query) {
@@ -504,7 +565,7 @@ class EventController extends BaseApiController
                         'business_id',
                         'title',
                         'slug'
-                    );
+                    )->where('softdeleted', false);
                 },
             ])
             ->whereIn('id', $businessIds);
@@ -523,7 +584,12 @@ class EventController extends BaseApiController
 
                 $business = $businesses->get($businessId);
 
-                $profile = $business?->webContents
+                // Si el negocio organizador no existe o fue softdeleted, se descarta o maneja nulo
+                if (! $business) {
+                    return null;
+                }
+
+                $profile = $business->webContents
                     ?->firstWhere('slug', 'business-' . $businessId . '-public-profile');
 
                 return [
@@ -531,17 +597,16 @@ class EventController extends BaseApiController
                     'role' => $organizer['role'] ?? null,
                     'role_label' => $organizer['role_label'] ?? null,
                     'business_name' => $profile?->title,
-                    'category_id' => $business?->category_id !== null
+                    'category_id' => $business->category_id !== null
                         ? (int) $business->category_id
                         : null,
-                    'category_name' => $business?->category?->name,
-                    'header_image_url' => $business
-                        ? ImageStorageService::getMainImageUrl(
-                            ImagePathHelper::businessHeader($businessId)
-                        )
-                        : null,
+                    'category_name' => $business->category?->name,
+                    'header_image_url' => ImageStorageService::getMainImageUrl(
+                        ImagePathHelper::businessHeader($businessId)
+                    ),
                 ];
             })
+            ->filter()
             ->values()
             ->toArray();
     }

@@ -17,20 +17,25 @@ class PackController extends BaseApiController
 {
     public function index(Business $business)
     {
-        // 1. IDs de packs propios (excluyendo borrados)
+        // 1. Validar que el negocio consultado esté activo
+        if ((bool) $business->softdeleted) {
+            return $this->error('Negocio no encontrado o inactivo.', 404);
+        }
+
+        // 2. IDs de packs propios (excluyendo borrados)
         $ownPackIds = Pack::query()
             ->where('business_id', $business->id)
             ->where('softdeleted', false)
             ->pluck('id');
 
-        // 2. IDs de packs en colaboración con contenidos activos
+        // 3. IDs de packs en colaboración con contenidos activos
         $collaborativePackIds = WebContent::query()
             ->where('softdeleted', false)
             ->whereNotNull('pack_id')
             ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
             ->pluck('pack_id');
 
-        // 3. Fusionar IDs sin duplicados
+        // 4. Fusionar IDs sin duplicados
         $packIds = $ownPackIds
             ->merge($collaborativePackIds)
             ->filter()
@@ -41,7 +46,7 @@ class PackController extends BaseApiController
             return $this->success([], 'Listado de packs cargado exitosamente.');
         }
 
-        // 4. Obtener packs activos
+        // 5. Obtener packs activos
         $packs = Pack::query()
             ->select(['id', 'business_id', 'name'])
             ->whereIn('id', $packIds)
@@ -49,7 +54,7 @@ class PackController extends BaseApiController
             ->orderBy('id', 'desc')
             ->get();
 
-        // 5. Obtener WebContents activos de esos packs
+        // 6. Obtener WebContents activos de esos packs
         $webContents = WebContent::query()
             ->select(['pack_id', 'title', 'text_1'])
             ->where('softdeleted', false)
@@ -57,7 +62,7 @@ class PackController extends BaseApiController
             ->get()
             ->keyBy('pack_id');
 
-        // 6. Formatear la colección final
+        // 7. Formatear la colección final
         $rows = $packs->map(function ($pack) use ($webContents) {
             $webContent = $webContents->get($pack->id);
 
@@ -196,11 +201,23 @@ class PackController extends BaseApiController
 
     public function update(UpdatePackRequest $request, Business $business, Pack $pack)
     {
-        if ((int) $pack->business_id !== (int) $business->id) {
+        // 1. Validar Soft Delete del negocio y del pack
+        if ((bool) $business->softdeleted || (bool) $pack->softdeleted) {
             return $this->error('No se encontró el pack asociado a este empresario.', 404);
         }
 
-        if ((bool) $pack->softdeleted === true) {
+        // 2. Verificar pertenencia: ¿Es dueño O es co-organizador registrado en WebContent?
+        $isOwner = (int) $pack->business_id === (int) $business->id;
+        
+        $existingWebContent = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('pack_id', $pack->id)
+            ->first();
+
+        $isOrganizer = $existingWebContent && collect($existingWebContent->organizers ?? [])
+            ->contains(fn ($org) => (int) ($org['business_id'] ?? 0) === (int) $business->id);
+
+        if (! $isOwner && ! $isOrganizer) {
             return $this->error('No se encontró el pack asociado a este empresario.', 404);
         }
 
@@ -209,22 +226,19 @@ class PackController extends BaseApiController
         DB::beginTransaction();
 
         try {
-            $pack->fill(array_filter([
-                'name' => $validated['title'] ?? null,
-            ], fn ($value) => ! is_null($value)));
-
-            if ($pack->isDirty()) {
-                $pack->save();
+            // Solo el DUEÑO puede modificar el nombre base de la tabla 'packs'
+            if ($isOwner && isset($validated['title'])) {
+                $pack->name = $validated['title'];
+                if ($pack->isDirty()) {
+                    $pack->save();
+                }
             }
 
-            $webContent = WebContent::query()
-                ->firstOrNew([
-                    'business_id' => $business->id,
-                    'pack_id' => $pack->id,
-                ]);
-
-            $webContent->business_id = $business->id;
-            $webContent->pack_id = $pack->id;
+            // Obtener o instanciar el WebContent
+            $webContent = $existingWebContent ?? new WebContent([
+                'business_id' => $pack->business_id, // Siempre pertenece al dueño del pack
+                'pack_id' => $pack->id,
+            ]);
 
             $webContent->fill(collect($validated)
                 ->only([
@@ -246,28 +260,25 @@ class PackController extends BaseApiController
                 $webContent->slug = Str::slug($slugSource);
             }
 
-            if (array_key_exists('organizers', $validated)) {
-                $organizers = collect([
+            // Solo el DUEÑO puede reasignar o modificar la lista de co-organizadores
+            if ($isOwner && array_key_exists('organizers', $validated)) {
+                $mainOrganizer = collect([
                     [
-                        'business_id' => (int) $business->id,
+                        'business_id' => (int) $pack->business_id,
                         'role' => 'main_organizer',
                         'role_label' => 'Organizador principal',
                     ],
                 ]);
 
                 $collaborators = collect($validated['organizers'] ?? [])
-                    ->filter(function ($organizer) use ($business) {
-                        return (int) ($organizer['business_id'] ?? 0) !== (int) $business->id;
-                    })
-                    ->map(function ($organizer) {
-                        return [
-                            'business_id' => (int) $organizer['business_id'],
-                            'role' => 'collaborator',
-                            'role_label' => $organizer['role_label'] ?? 'Colaborador',
-                        ];
-                    });
+                    ->filter(fn ($org) => (int) ($org['business_id'] ?? 0) !== (int) $pack->business_id)
+                    ->map(fn ($org) => [
+                        'business_id' => (int) $org['business_id'],
+                        'role' => 'collaborator',
+                        'role_label' => $org['role_label'] ?? 'Colaborador',
+                    ]);
 
-                $webContent->organizers = $organizers
+                $webContent->organizers = $mainOrganizer
                     ->merge($collaborators)
                     ->unique('business_id')
                     ->values()
@@ -279,7 +290,7 @@ class PackController extends BaseApiController
             DB::commit();
 
             return $this->success([
-                'id' => $pack->id,
+                'id' => (int) $pack->id,
                 'business_id' => (int) $pack->business_id,
                 'title' => $webContent->title,
                 'header' => $webContent->header,
@@ -288,7 +299,7 @@ class PackController extends BaseApiController
                 'text_3' => $webContent->text_3,
                 'slug' => $webContent->slug,
                 'main_image_url' => ImageStorageService::getMainImageUrl(
-                    ImagePathHelper::packBase($business->id, $pack->id)
+                    ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id)
                 ),
                 'organizers' => $this->formatOrganizers(
                     $webContent->organizers ?? [],
@@ -305,11 +316,25 @@ class PackController extends BaseApiController
 
     public function updateMainImage(Request $request, Business $business, Pack $pack)
     {
-        if ((int) $pack->business_id !== (int) $business->id) {
+        // 1. Validar Soft Delete del negocio y del pack
+        if ((bool) $business->softdeleted || (bool) $pack->softdeleted) {
             return $this->error('No se encontró el pack asociado a este empresario.', 404);
         }
 
-        // AQUÍ: Actualizamos a formato array, agregamos avif y los mensajes personalizados
+        // 2. Verificar pertenencia: ¿Es dueño O es co-organizador en WebContent?
+        $isOwner = (int) $pack->business_id === (int) $business->id;
+
+        $isOrganizer = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('pack_id', $pack->id)
+            ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+            ->exists();
+
+        if (! $isOwner && ! $isOrganizer) {
+            return $this->error('No se encontró el pack asociado a este empresario.', 404);
+        }
+
+        // 3. Validar archivo de imagen
         $request->validate([
             'main_image' => ['required', 'image', 'mimes:jpeg,jpg,png,webp,avif', 'max:5120'],
         ], [
@@ -320,12 +345,14 @@ class PackController extends BaseApiController
         ]);
 
         try {
-            $basePath = ImagePathHelper::packBase($business->id, $pack->id);
+            // Usar SIEMPRE el business_id del dueño del pack para mantener la ruta de archivos correcta
+            $basePath = ImagePathHelper::packBase((int) $pack->business_id, (int) $pack->id);
 
             ImageStorageService::saveMainImage($basePath, $request->file('main_image'));
 
             return $this->success([
-                'id' => $pack->id,
+                'id' => (int) $pack->id,
+                'business_id' => (int) $pack->business_id,
                 'main_image_url' => ImageStorageService::getMainImageUrl($basePath),
             ], 'Imagen principal del pack actualizada exitosamente.');
         } catch (\Throwable $e) {

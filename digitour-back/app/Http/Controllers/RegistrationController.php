@@ -38,25 +38,16 @@ class RegistrationController extends BaseApiController
     {
         return $this->success(null, 'Registration deleted successfully.');
     }
-
+ 
     // Inscribe a un turista en un evento vigente.
     // Valida negocio, evento, turista y evita inscripciones duplicadas.
     public function registerTouristToEvent(Business $business, Event $event, Tourist $tourist)
     {
-        if ((bool) $business->softdeleted === true) {
-            return $this->error('Negocio no encontrado.', 404);
-        }
-
-        if ((bool) $event->softdeleted === true) {
-            return $this->error('Evento no encontrado.', 404);
-        }
-
-        if ((bool) $tourist->softdeleted === true) {
-            return $this->error('Turista no encontrado.', 404);
+        if ((bool) $business->softdeleted || (bool) $event->softdeleted || (bool) $tourist->softdeleted) {
+            return $this->error('Recurso no encontrado o no disponible.', 404);
         }
 
         $businessIsOwner = (int) $event->business_id === (int) $business->id;
-
         $businessIsOrganizer = WebContent::query()
             ->where('softdeleted', false)
             ->where('event_id', $event->id)
@@ -67,65 +58,68 @@ class RegistrationController extends BaseApiController
             return $this->error('No se encontró el evento asociado a este negocio.', 404);
         }
 
-        $eventDate = Carbon::parse(
-            $event->getRawOriginal('event_datetime'),
-            'America/Santiago'
-        );
-
-        $registrationLimit = $eventDate
-            ->copy()
-            ->endOfDay();
-
-        if (now('America/Santiago')->gt($registrationLimit)) {
-            return $this->error('No es posible inscribirse a un evento que ya finalizó.', 422);
-        }
-
         try {
             $result = DB::transaction(function () use ($business, $event, $tourist) {
                 $lockedEvent = Event::query()
                     ->where('id', $event->id)
+                    ->where('softdeleted', false)
                     ->lockForUpdate()
                     ->first();
 
-                if (! $lockedEvent || (bool) $lockedEvent->softdeleted === true) {
-                    return [
-                        'success' => false,
-                        'message' => 'Evento no encontrado.',
-                        'code' => 404,
-                    ];
+                if (! $lockedEvent) {
+                    return ['success' => false, 'message' => 'Evento no encontrado.', 'code' => 404];
                 }
 
-                $alreadyRegistered = Registration::query()
+                // TU MÈTODO ORIGINAL DE FECHA
+                $eventDate = Carbon::parse(
+                    $lockedEvent->getRawOriginal('event_datetime'),
+                    'America/Santiago'
+                );
+
+                $registrationLimit = $eventDate
+                    ->copy()
+                    ->endOfDay();
+
+                if (now('America/Santiago')->gt($registrationLimit)) {
+                    return ['success' => false, 'message' => 'No es posible inscribirse a un evento que ya finalizó.', 'code' => 422];
+                }
+
+                // Buscar si ya existe la inscripción (incluyendo canceladas)
+                $existingRegistration = Registration::query()
                     ->where('event_id', $lockedEvent->id)
                     ->where('tourist_id', $tourist->id)
-                    ->where('softdeleted', false)
                     ->lockForUpdate()
-                    ->exists();
+                    ->first();
 
-                if ($alreadyRegistered) {
-                    return [
-                        'success' => false,
-                        'message' => 'El turista ya está inscrito en este evento.',
-                        'code' => 422,
-                    ];
+                if ($existingRegistration && ! (bool) $existingRegistration->softdeleted) {
+                    return ['success' => false, 'message' => 'El turista ya está inscrito en este evento.', 'code' => 422];
                 }
 
                 if (! is_null($lockedEvent->capacity) && (int) $lockedEvent->capacity <= 0) {
-                    return [
-                        'success' => false,
-                        'message' => 'El evento no tiene cupos disponibles.',
-                        'code' => 422,
-                    ];
+                    return ['success' => false, 'message' => 'El evento no tiene cupos disponibles.', 'code' => 422];
                 }
 
-                $registration = Registration::create([
-                    'date' => now('America/Santiago')->format('Y-m-d H:i:s'),
-                    'attended' => false,
-                    'business_id' => $business->id,
-                    'event_id' => $lockedEvent->id,
-                    'tourist_id' => $tourist->id,
-                    'softdeleted' => false,
-                ]);
+                $nowFormatted = now('America/Santiago')->format('Y-m-d H:i:s');
+
+                // Si estaba cancelada (softdeleted = true), la reactivamos
+                if ($existingRegistration && (bool) $existingRegistration->softdeleted) {
+                    $existingRegistration->update([
+                        'date' => $nowFormatted,
+                        'attended' => false,
+                        'business_id' => $business->id,
+                        'softdeleted' => false,
+                    ]);
+                    $registration = $existingRegistration;
+                } else {
+                    $registration = Registration::create([
+                        'date' => $nowFormatted,
+                        'attended' => false,
+                        'business_id' => $business->id,
+                        'event_id' => $lockedEvent->id,
+                        'tourist_id' => $tourist->id,
+                        'softdeleted' => false,
+                    ]);
+                }
 
                 if (! is_null($lockedEvent->capacity)) {
                     $lockedEvent->decrement('capacity');
@@ -158,6 +152,7 @@ class RegistrationController extends BaseApiController
                 'capacity' => is_null($updatedEvent->capacity) ? null : (int) $updatedEvent->capacity,
                 'is_unlimited_capacity' => is_null($updatedEvent->capacity),
             ], 'Inscripción al evento realizada exitosamente.', 201);
+
         } catch (\Throwable $e) {
             return $this->error('No se pudo realizar la inscripción al evento.', 500);
         }
@@ -167,40 +162,34 @@ class RegistrationController extends BaseApiController
     // Softdeletea la inscripción y libera un cupo si el evento tiene capacidad limitada.
     public function cancelEventRegistration(Event $event, Tourist $tourist)
     {
-        if ((bool) $event->softdeleted === true) {
-            return $this->error('Evento no encontrado.', 404);
-        }
-
-        if ((bool) $tourist->softdeleted === true) {
-            return $this->error('Turista no encontrado.', 404);
-        }
-
-        $eventDate = Carbon::parse(
-            $event->getRawOriginal('event_datetime'),
-            'America/Santiago'
-        );
-
-        $registrationLimit = $eventDate
-            ->copy()
-            ->endOfDay();
-
-        if (now('America/Santiago')->gt($registrationLimit)) {
-            return $this->error('No es posible cancelar la inscripción de un evento que ya finalizó.', 422);
+        if ((bool) $event->softdeleted || (bool) $tourist->softdeleted) {
+            return $this->error('Recurso no encontrado.', 404);
         }
 
         try {
             $result = DB::transaction(function () use ($event, $tourist) {
                 $lockedEvent = Event::query()
                     ->where('id', $event->id)
+                    ->where('softdeleted', false)
                     ->lockForUpdate()
                     ->first();
 
-                if (! $lockedEvent || (bool) $lockedEvent->softdeleted === true) {
-                    return [
-                        'success' => false,
-                        'message' => 'Evento no encontrado.',
-                        'code' => 404,
-                    ];
+                if (! $lockedEvent) {
+                    return ['success' => false, 'message' => 'Evento no encontrado.', 'code' => 404];
+                }
+
+                // TU MÉTODO ORIGINAL DE FECHA
+                $eventDate = Carbon::parse(
+                    $lockedEvent->getRawOriginal('event_datetime'),
+                    'America/Santiago'
+                );
+
+                $registrationLimit = $eventDate
+                    ->copy()
+                    ->endOfDay();
+
+                if (now('America/Santiago')->gt($registrationLimit)) {
+                    return ['success' => false, 'message' => 'No es posible cancelar la inscripción de un evento que ya finalizó.', 'code' => 422];
                 }
 
                 $registration = Registration::query()
@@ -211,19 +200,11 @@ class RegistrationController extends BaseApiController
                     ->first();
 
                 if (! $registration) {
-                    return [
-                        'success' => false,
-                        'message' => 'El turista no está inscrito en este evento.',
-                        'code' => 404,
-                    ];
+                    return ['success' => false, 'message' => 'El turista no está inscrito en este evento.', 'code' => 404];
                 }
 
                 if ((bool) $registration->attended === true) {
-                    return [
-                        'success' => false,
-                        'message' => 'No es posible cancelar la inscripción de un evento al que ya asistió.',
-                        'code' => 422,
-                    ];
+                    return ['success' => false, 'message' => 'No es posible cancelar la inscripción de un evento al que ya asistió.', 'code' => 422];
                 }
 
                 $registration->forceFill([
@@ -260,6 +241,7 @@ class RegistrationController extends BaseApiController
                 'capacity' => is_null($updatedEvent->capacity) ? null : (int) $updatedEvent->capacity,
                 'is_unlimited_capacity' => is_null($updatedEvent->capacity),
             ], 'Inscripción al evento cancelada exitosamente.', 200);
+
         } catch (\Throwable $e) {
             return $this->error('No se pudo cancelar la inscripción al evento.', 500);
         }

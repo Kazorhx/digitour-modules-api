@@ -44,10 +44,16 @@ class AssignmentController extends BaseApiController
 
     public function assignConsumptionPoints(Request $request, Business $business, Tourist $tourist)
     {
+        // 1. Validar Soft Delete
         if ((bool) $business->softdeleted === true) {
             return $this->error('No se encontró el negocio.', 404);
         }
 
+        if ((bool) $tourist->softdeleted === true) {
+            return $this->error('Turista no encontrado.', 404);
+        }
+
+        // 2. Validar entrada
         $validator = Validator::make($request->all(), [
             'source_amount' => ['required', 'integer', 'min:1'],
         ], [
@@ -60,27 +66,68 @@ class AssignmentController extends BaseApiController
             return $this->error($validator->errors()->first(), 422);
         }
 
-        $assignment = DB::transaction(function () use ($request, $tourist, $business) {
-            $purchaseRate = (int) config('points.purchase_rate', 1000);
+        // 3. Rate de conversión defensivo
+        $purchaseRate = (int) config('points.purchase_rate', 1000);
+        if ($purchaseRate <= 0) {
+            return $this->error('La tasa de conversión de puntos por consumo no está configurada correctamente.', 500);
+        }
 
-            $points = (int) ceil($request->source_amount / $purchaseRate);
+        try {
+            $result = DB::transaction(function () use ($request, $tourist, $business, $purchaseRate) {
+                // Bloqueo pesimista para evitar race conditions
+                $lockedTourist = Tourist::query()
+                    ->where('id', $tourist->id)
+                    ->where('softdeleted', false)
+                    ->lockForUpdate()
+                    ->first();
 
-            $tourist->increment('points', $points);
+                if (! $lockedTourist) {
+                    return [
+                        'success' => false,
+                        'message' => 'Turista no encontrado o inactivo.',
+                        'code' => 404,
+                    ];
+                }
 
-            return Assignment::create([
-                'points' => $points,
-                'source_amount' => $request->source_amount,
-                'business_id' => $business->id,
-                'tourist_id' => $tourist->id,
-                'assignment_type_id' => 2,
-            ]);
-        });
+                $sourceAmount = (int) $request->source_amount;
+                $points = (int) ceil($sourceAmount / $purchaseRate);
 
-        return $this->success(
-            $assignment->load(['business', 'tourist', 'assignmentType']),
-            'Puntos por consumo asignados exitosamente.',
-            201
-        );
+                // Incrementar puntos sobre la instancia bloqueada
+                $lockedTourist->increment('points', $points);
+
+                $assignment = Assignment::create([
+                    'points' => $points,
+                    'source_amount' => $sourceAmount,
+                    'business_id' => $business->id,
+                    'tourist_id' => $lockedTourist->id,
+                    'assignment_type_id' => 2,
+                ]);
+
+                return [
+                    'success' => true,
+                    'assignment' => $assignment,
+                    'tourist' => $lockedTourist->fresh(),
+                    'points' => $points,
+                ];
+            });
+
+            if (! $result['success']) {
+                return $this->error($result['message'], $result['code']);
+            }
+
+            // Estructura limpia y consistente con tus otros métodos de asignación
+            return $this->success([
+                'assignment_id' => (int) $result['assignment']->id,
+                'business_id' => (int) $business->id,
+                'tourist_id' => (int) $tourist->id,
+                'source_amount' => (int) $request->source_amount,
+                'points_assigned' => (int) $result['points'],
+                'tourist_current_points' => (int) $result['tourist']->points,
+            ], 'Puntos por consumo asignados exitosamente.', 201);
+
+        } catch (\Throwable $e) {
+            return $this->error('No se pudieron asignar los puntos por consumo.', 500);
+        }
     }
 
     // Muestra solo movimientos positivos de puntos para trazabilidad.
@@ -139,30 +186,36 @@ class AssignmentController extends BaseApiController
     // Evita duplicar puntos si la asistencia ya fue registrada.
     public function assignEventAttendancePoints(Business $business, Event $event, Tourist $tourist)
     {
-        if ((bool) $business->softdeleted === true) {
-            return $this->error('Negocio no encontrado.', 404);
+        // 1. Validaciones básicas de Soft Delete
+        if ((bool) $business->softdeleted || (bool) $event->softdeleted) {
+            return $this->error('Evento o negocio no encontrado.', 404);
         }
 
-        if ((int) $event->business_id !== (int) $business->id) {
-            return $this->error('No se encontró el evento asociado a este negocio.', 404);
-        }
-
-        if ((bool) $event->softdeleted === true) {
-            return $this->error('Evento no encontrado.', 404);
-        }
-
-        if ((bool) $tourist->softdeleted === true) {
+        if ((bool) $tourist->softdeleted) {
             return $this->error('Turista no encontrado.', 404);
         }
 
+        // 2. Validar pertenencia: ¿Es dueño O es co-organizador vía WebContent?
+        $businessIsOwner = (int) $event->business_id === (int) $business->id;
+        $businessIsOrganizer = WebContent::query()
+            ->where('softdeleted', false)
+            ->where('event_id', $event->id)
+            ->whereJsonContains('organizers', ['business_id' => (int) $business->id])
+            ->exists();
+
+        if (! $businessIsOwner && ! $businessIsOrganizer) {
+            return $this->error('No se encontró el evento asociado a este negocio.', 404);
+        }
+
+        // 3. Validar puntos configurados
         if ((int) $event->reward_points <= 0) {
             return $this->error('Este evento no tiene puntos configurados para asistencia.', 422);
         }
 
         try {
             $result = DB::transaction(function () use ($business, $event, $tourist) {
+                // Bloqueo exclusivo del registro de inscripción
                 $registration = Registration::query()
-                    ->where('business_id', $business->id)
                     ->where('event_id', $event->id)
                     ->where('tourist_id', $tourist->id)
                     ->where('softdeleted', false)
@@ -177,7 +230,7 @@ class AssignmentController extends BaseApiController
                     ];
                 }
 
-                if ((bool) $registration->attended === true) {
+                if ((bool) $registration->attended) {
                     return [
                         'success' => false,
                         'message' => 'La asistencia de este turista ya fue registrada.',
@@ -185,19 +238,37 @@ class AssignmentController extends BaseApiController
                     ];
                 }
 
+                // Bloquear perfil de turista para asegurar consistencia de puntos acumulados
+                $lockedTourist = Tourist::query()
+                    ->where('id', $tourist->id)
+                    ->where('softdeleted', false)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $lockedTourist) {
+                    return [
+                        'success' => false,
+                        'message' => 'Turista no encontrado.',
+                        'code' => 404,
+                    ];
+                }
+
                 $points = (int) $event->reward_points;
 
+                // Marcar asistencia
                 $registration->update([
                     'attended' => true,
                 ]);
 
-                $tourist->increment('points', $points);
+                // Incrementar puntos del turista bloqueado
+                $lockedTourist->increment('points', $points);
 
+                // Crear registro de auditoría/asignación
                 $assignment = Assignment::create([
                     'points' => $points,
                     'source_amount' => null,
                     'business_id' => $business->id,
-                    'tourist_id' => $tourist->id,
+                    'tourist_id' => $lockedTourist->id,
                     'assignment_type_id' => 4,
                 ]);
 
@@ -205,7 +276,7 @@ class AssignmentController extends BaseApiController
                     'success' => true,
                     'registration' => $registration->fresh(),
                     'assignment' => $assignment,
-                    'tourist' => $tourist->fresh(),
+                    'tourist' => $lockedTourist->fresh(),
                     'points' => $points,
                 ];
             });
@@ -249,21 +320,42 @@ class AssignmentController extends BaseApiController
 
         try {
             $result = DB::transaction(function () use ($business, $tourist, $points) {
-                $tourist->increment('points', $points);
+                // Bloqueo pesimista sobre la fila del turista para evitar condiciones de carrera
+                $lockedTourist = Tourist::query()
+                    ->where('id', $tourist->id)
+                    ->where('softdeleted', false)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $lockedTourist) {
+                    return [
+                        'success' => false,
+                        'message' => 'Turista no encontrado o inactivo.',
+                        'code' => 404,
+                    ];
+                }
+
+                // Incrementar los puntos sobre la instancia bloqueada
+                $lockedTourist->increment('points', $points);
 
                 $assignment = Assignment::create([
                     'points' => $points,
                     'source_amount' => null,
                     'business_id' => $business->id,
-                    'tourist_id' => $tourist->id,
+                    'tourist_id' => $lockedTourist->id,
                     'assignment_type_id' => 1,
                 ]);
 
                 return [
+                    'success' => true,
                     'assignment' => $assignment,
-                    'tourist' => $tourist->fresh(),
+                    'tourist' => $lockedTourist->fresh(),
                 ];
             });
+
+            if (! $result['success']) {
+                return $this->error($result['message'], $result['code']);
+            }
 
             return $this->success([
                 'business_id' => (int) $business->id,
